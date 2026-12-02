@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About · Embedding VC</title>
+  <meta name="description" content="Embedding VC invests in early-stage generative AI startups. All our investors are current and former builders and operators.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Embedding VC">
+  <meta property="og:title" content="About · Embedding VC">
+  <meta property="og:description" content="Embedding VC invests in early-stage generative AI startups. All our investors are current and former builders and operators.">
+  <meta property="og:url" content="https://embedding.vc/about/">
+  <meta property="og:image" content="https://embedding.vc/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="apple-touch-icon" href="../favicon.png">
+  <link rel="icon" href="../favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Literata&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../site.css?v=12">
+  <style>
+    /* Written like a short letter (the way USV and Conviction do theirs): one reading column, no labels.
+       Copy is the current embedding.vc landing page, lightly edited; originals in content/data.json */
+    .letter { margin-top: 88px; font-size: 21px; line-height: 1.5; }
+    .letter > :not(.voices) { max-width: 34em; }
+    .letter p + p { margin-top: 1em; }
+
+    /* Founder endorsements: one box per founder, built like a portfolio box (hairline frame, the company's color pulled
+       into the same muted range, its logo in the box's text color), so the two pages read as one set.
+       Wider than the reading column on purpose. The heading is plain text, only bigger, like section headings on the
+       Portfolio and Team pages. What was tried and turned down is in DRAFTS.md (2026-11-22). */
+    .voices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; max-width: 1080px; margin-top: 88px; }
+    .voices h2 { grid-column: 1 / -1; margin-bottom: 8px; font-size: 32px; font-weight: 400; line-height: 1.25; }
+    .voice { border: 1px solid var(--rule); padding: 12px; display: flex; }
+    .voice > div { flex: 1; display: flex; flex-direction: column; padding: 36px; color: var(--f);
+      background: var(--b); background: oklch(from var(--b) clamp(.27, l, .9) min(c, .1) h); }
+    .voice .logo { display: block; height: calc(44px * var(--lh)); aspect-ratio: var(--ar);
+      background: currentColor; -webkit-mask: var(--src) left center / contain no-repeat; mask: var(--src) left center / contain no-repeat; }
+    .voice blockquote { margin: 40px 0 36px; font-size: 20px; line-height: 1.5; }
+    .voice figcaption { margin-top: auto; font-size: 16px; line-height: 1.4; }
+
+    @media (max-width: 640px) {
+      .letter { margin-top: 48px; font-size: 18px; }
+      .voices { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 64px; }
+      .voices h2 { font-size: 26px; }
+      .voice > div { padding: 24px; }
+      .voice blockquote { margin: 28px 0 24px; font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="home" href="../" aria-label="Embedding VC home"></a>
+    <div class="top-r">
+      <nav class="nav"><a href="./" aria-current="page">About</a><a href="../portfolio/">Portfolio</a><a href="../team/">Team</a><a href="https://embeddingvc.substack.com/" target="_blank" rel="noopener">Writing</a></nav>
+    </div>
+  </header>
+
+  <main class="letter">
+    <h1 class="sr-only">About Embedding VC</h1>
+    <p>Embedding VC invests in early-stage generative AI startups. All of our investors are current and former builders and operators.</p>
+    <p>We believe we are at the start of a new computing super cycle, driven by AI. We back the engineering, product and research founders building at the front of it.</p>
+    <p>We focus on three areas: AI-first applications, meaning products, business models and organizations that generative AI makes possible; the infrastructure and developer tools those applications are built on; and games and social, where we are excited about the endless variety, storytelling and companionship AI brings.</p>
+    <p>We like helping founders succeed. It just feels good.</p>
+
+    <div class="voices">
+      <h2>From founders we work with</h2>
+      <figure class="voice"><div style="--b:#9cc6d3;--f:#10303a;--ar:2.55;--lh:.9;--src:url(../portfolio/logos/okahu.png)">
+        <a class="logo" href="https://www.okahu.ai/" target="_blank" rel="noopener" aria-label="Okahu"></a>
+        <blockquote>“Roger has been a wonderful thought partner who’s very responsive and supportive. We feel like we can always openly share what’s working well or where we are stumbling, especially when the issue is a thorny technical problem.”</blockquote>
+        <figcaption>Pratik Verma<br>CEO, Okahu</figcaption>
+      </div></figure>
+      <figure class="voice"><div style="--b:#3b2f2a;--f:#f3ebe2;--ar:6.889;--lh:.55;--src:url(../portfolio/logos/autograph.png)">
+        <a class="logo" href="https://autograph.ai/" target="_blank" rel="noopener" aria-label="AutoGraph"></a>
+        <blockquote>“AutoGraph exists because of Roger. He was the visionary investor and earliest believer, with true conviction in the thesis of voice AI + pro-human anthropomorphized products.”</blockquote>
+        <figcaption>Cristian Cibils Bernardes<br>CEO, AutoGraph</figcaption>
+      </div></figure>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <span>© 2026 Embedding VC</span>
+    <nav><a href="https://www.linkedin.com/company/embeddingvc/" target="_blank" rel="noopener">LinkedIn</a><a href="https://x.com/embeddingvc" target="_blank" rel="noopener">X</a></nav>
+  </footer>
+
+  <script src="../site.js?v=10"></script>
+</body>
+</html>

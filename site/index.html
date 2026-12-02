@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Embedding VC</title>
+  <!-- The front door is the terminal (terminal/), as on the current site. Someone who has left it ("exit"), or who is
+       already browsing these pages, stays here. The query string and #deep-links are passed along. No storage: no redirect. -->
+  <script>try{if(sessionStorage.web||document.referrer.startsWith(location.origin))sessionStorage.web=1;else{document.documentElement.className='to-term';location.replace('terminal/'+location.search+location.hash)}}catch(e){}</script>
+  <meta name="description" content="Early-stage venture capital for AI, based in Palo Alto.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Embedding VC">
+  <meta property="og:title" content="Embedding VC">
+  <meta property="og:description" content="Early-stage venture capital for AI, based in Palo Alto.">
+  <meta property="og:url" content="https://embedding.vc/">
+  <meta property="og:image" content="https://embedding.vc/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="apple-touch-icon" href="favicon.png">
+  <link rel="icon" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Literata&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="site.css?v=12">
+  <style>
+    html.to-term { background: #000; } .to-term body { display: none; }
+    /* Normal flow, word pushed to the bottom: on short screens the page scrolls instead of overlapping */
+    body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+
+    /* Text stacked top left, wordmark bottom right */
+    .info { max-width: 420px; margin-bottom: 64px; }
+    /* the next click: bigger, nothing else. Space alone sets the three groups apart: hairlines between them were tried
+       in several forms (above and below the links, full width, short dashes, ruled rows, an upright one) and turned down. */
+    .links { margin: 44px 0; }
+    .links a { display: block; font-size: 26px; line-height: 1.5; }
+    /* the email and street address that sat above these links were taken off 2026-11-22 */
+    .soc { display: flex; gap: 24px; line-height: 1.6; }
+
+    /* Big typed word: EMBEDDING in the terminal's block letters (it said EMBEDDING VC for a day; the VC was taken off), so the web version and the terminal share one face
+       (content/build-wordmark.py draws it from the terminal's own logo). Used as a mask so it takes --ink.
+       Before 2026-11-14 it was the "EMBEDDING" letters cut from the firm's logo (wordmark.png). */
+    .word { position: relative; margin-top: auto; align-self: flex-end; width: min(36.5vw, 707px); aspect-ratio: 657 / 102; }
+    .ink {
+      position: absolute; inset: 0; background: var(--ink);
+      -webkit-mask: url(wordmark.svg) 0 0 / 100% 100% no-repeat;
+              mask: url(wordmark.svg) 0 0 / 100% 100% no-repeat;
+      clip-path: inset(0 100% 0 0);
+    }
+    /* Terminal block cursor: as tall as the letters (the sixth row is only their shadow), sits where the next letter goes */
+    .caret {
+      position: absolute; top: 0; bottom: 16.67%; left: 0; width: 6.85%; /* ~1:2 like a terminal cell */
+      background: #8b8b8b;
+      animation: blink 1.05s steps(1) infinite;
+    }
+    .word.typing .caret { animation: none; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    @media (max-width: 640px) { .word { width: 100%; } }
+  </style>
+</head>
+<body>
+  <main class="info">
+    <h1 class="sr-only">Embedding VC</h1> <!-- the big wordmark already shows the name -->
+    <p class="lede">We are an early-stage venture capital firm for AI, based in Palo Alto. Our investors are current and former builders and operators.</p>
+    <nav class="links">
+      <a href="about/">About</a>
+      <a href="portfolio/">Portfolio</a>
+      <a href="team/">Team</a>
+      <a href="https://embeddingvc.substack.com/" target="_blank" rel="noopener">Writing</a>
+    </nav>
+    <p class="soc"><a href="https://www.linkedin.com/company/embeddingvc/" target="_blank" rel="noopener">LinkedIn</a><a href="https://x.com/embeddingvc" target="_blank" rel="noopener">X</a><a href="terminal/">Terminal</a></p>
+  </main>
+
+  <div class="word" role="img" aria-label="Embedding"><div class="ink"></div><span class="caret"></span></div>
+
+  <script src="site.js?v=10"></script>
+
+  <script>
+    // Type EMBEDDING one letter at a time, uneven pace like a person typing.
+    // STOPS: % across the wordmark just past each letter (printed by content/build-wordmark.py)
+    const STOPS = [10.96, 26.03, 36.99, 47.95, 58.9, 69.86, 73.97, 87.67, 100];
+    // NEXT: % where the following letter starts, i.e. where the block cursor waits. No entry after G: the cursor goes away.
+    const NEXT = [10.96, 26.03, 36.99, 47.95, 58.9, 69.86, 73.97, 87.67];
+    const word = document.querySelector('.word');
+    const ink = word.querySelector('.ink'), caret = word.querySelector('.caret');
+    function show(i) {
+      ink.style.clipPath = `inset(0 ${Math.max(0, 100 - STOPS[i])}% 0 0)`;
+      if (i === STOPS.length - 1) caret.hidden = true; // done typing: drop the cursor so the word sits flush right
+      else caret.style.left = NEXT[i] + '%';
+    }
+    let n = 0;
+    function step() {
+      if (n === STOPS.length) return;
+      show(n++);
+      setTimeout(step, 90 + Math.random() * 140);
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      show(STOPS.length - 1);
+    } else {
+      setTimeout(() => { word.classList.add('typing'); step(); }, 900); // caret blinks first, then types
+    }
+  </script>
+</body>
+</html>

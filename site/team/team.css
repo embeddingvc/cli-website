@@ -1,0 +1,53 @@
+/* Team index and person pages. The HTML is built by content/build-team.py.
+   Three people per line everywhere. The first group has a round picture to the left of each name (.ph): their stick figure
+   from the waist up, waving, in plum ink on cream (build-team.py recolors and crops the drawings), or "Coming soon".
+   Venture partners, scouts and advisors are text only on the same columns; their pictures are on their own pages, in circles.
+   Tried and dropped: big photo cards, then a row of seven with the text stacked under each picture ("I don't like it all
+   vertical"), then small upright boxes ("a bit bigger, and a circle"), then round line portraits (before the figures), then the
+   whole figures in full color on a sheet of cream ("the clean theme of the website doesn't flow well with the images"), then
+   the whole figures as cream line straight on the plum ("this color scheme looks a bit weird, can't identify face well"). */
+.cards, .cells { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 32px; }
+.cards { margin-top: 88px; row-gap: 56px; }
+.cards li { display: grid; grid-template-columns: 128px minmax(0, 1fr); column-gap: 24px; align-items: center; }
+.cells { row-gap: 36px; }
+
+.ph { aspect-ratio: 1; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 12px; line-height: 1.3; text-align: center;
+  background: color-mix(in srgb, var(--ink) 7%, transparent); color: color-mix(in srgb, var(--ink) 60%, transparent); }
+.ph img { display: block; width: 100%; height: 100%; object-fit: cover; } /* the file is already square, on the page's cream */
+
+.cards h2 { font-size: 22px; font-weight: 400; line-height: 1.25; }
+.cards .role { font-size: 15px; line-height: 1.4; }
+.ar { width: .5em; height: .5em; margin-left: .3em; fill: none; stroke: currentColor; stroke-width: 1; }
+.nw { white-space: nowrap; }
+
+.role { margin-top: 4px; }
+.in { display: inline-block; margin-top: 10px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+
+.group { margin-top: 104px; }
+.group > h2 { font-size: 26px; font-weight: 400; line-height: 1.2; margin-bottom: 24px; }
+.cells li { border-top: 1px solid var(--rule); padding-top: 14px; }
+.cells h3 { font-size: 20px; font-weight: 400; line-height: 1.25; }
+
+/* Person page: photo left, text right. .solo = no photo (venture partners, scouts). */
+.who { margin-top: 88px; display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 2fr); gap: 48px; align-items: start; }
+.who .ph { font-size: 14px; }
+.who.solo { display: block; }
+.who h1 { font-size: 40px; font-weight: 400; line-height: 1.15; }
+.bio { margin-top: 28px; max-width: 38em; font-size: 19px; line-height: 1.5; }
+.who .in { margin-top: 24px; }
+
+@media (max-width: 800px) {
+  .cards, .cells { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .cards { margin-top: 48px; row-gap: 36px; }
+  .cards li { grid-template-columns: 96px minmax(0, 1fr); column-gap: 16px; }
+  .cards h2 { font-size: 19px; }
+  .cells h3 { font-size: 18px; }
+  .group { margin-top: 72px; }
+  .who { margin-top: 48px; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .who .ph { max-width: 220px; }
+  .who h1 { font-size: 32px; }
+  .bio { font-size: 17px; }
+}
+@media (max-width: 560px) {
+  .cards { grid-template-columns: minmax(0, 1fr); row-gap: 28px; } /* phones: one person per line, still picture left, text right */
+}
