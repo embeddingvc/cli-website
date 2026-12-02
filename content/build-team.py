@@ -137,6 +137,7 @@ PAGE = Template("""<!doctype html>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Literata&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="${up}site.css?v=12">
+  <script src="${up}analytics.js?v=1"></script>
   <link rel="stylesheet" href="${up}team/team.css?v=13">
 </head>
 <body>
