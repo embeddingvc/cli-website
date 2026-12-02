@@ -29,7 +29,7 @@ There is a terminal as well: ${TERMINAL} (try typing pitch)`, 'color:#b5a8d5;fon
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
 let konami = 0; // how much of the code has been entered
 addEventListener('keydown', e => {
-  const key = e.key.toLowerCase();
+  const key = (e.key || '').toLowerCase();
   if (key === KONAMI[konami]) konami++;
   else konami = key === 'arrowup' ? Math.min(konami, 2) || 1 : 0; // a third "up" in a row still counts as the first two
   if (konami === KONAMI.length) location.href = TERMINAL + '#konami';

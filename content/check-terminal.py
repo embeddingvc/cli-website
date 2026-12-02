@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks draft 1's terminal (site/terminal/) and its way in and out, in Chromium, WebKit and Firefox.
+"""Checks the terminal (site/terminal/) and its way in and out, in Chromium, WebKit and Firefox.
 
     cd site && python3 -m http.server 8765     # one window
     python3 content/check-terminal.py                        # another (or pass a different base URL)
@@ -8,6 +8,7 @@ Needs Playwright: pip install playwright && playwright install
 """
 import json
 import pathlib
+import re
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -28,6 +29,10 @@ def fresh(browser, errors, **kw):
     """A new visitor: empty session, window.open recorded instead of opening real sites."""
     ctx = browser.new_context(**kw)
     ctx.add_init_script("window.__opened = []; window.open = u => { window.__opened.push(u); };")
+    # Google Analytics (site/analytics.js) gets an empty answer: test runs must not count as visits in the firm's GA,
+    # and an offline run must not fail on a script that could not load.
+    ctx.route(re.compile(r"^https://([\w-]+\.)*(googletagmanager|google-analytics|analytics\.google)\.com/"),
+              lambda route: route.fulfill(status=204, body=""))
     pg = ctx.new_page()
     # "Transition was skipped" is Chrome saying a page cross-fade got cut short (the next click came early, or the phone
     # emulation resized the window). Nothing is broken, so it is not counted.

@@ -9,6 +9,8 @@
   <meta property="og:site_name" content="Embedding VC">
   <meta property="og:title" content="Embedding VC">
   <meta property="og:description" content="Early-stage venture capital for AI, based in Palo Alto.">
+  <meta property="og:url" content="https://embedding.vc/terminal/">
+  <link rel="canonical" href="https://embedding.vc/terminal/">
   <meta property="og:image" content="https://embedding.vc/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="apple-touch-icon" href="../favicon.png">
@@ -63,7 +65,7 @@
     /* leaving cross-fades into the web version, which opts in from site.css */
     @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
   </style>
-  <script src="../analytics.js?v=1"></script>
+  <script src="../analytics.js?v=3"></script>
 </head>
 <body>
   <h1 class="sr">Embedding VC terminal</h1>
@@ -333,7 +335,7 @@
     };
     document.onkeydown = e => {
       if (e.target !== input) { // typing with the focus somewhere else still lands in the prompt
-        if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) input.focus();
+        if (e.key?.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) input.focus();
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
         hi = Math.max(0, Math.min(hist.length, hi + (e.key === 'ArrowUp' ? -1 : 1)));

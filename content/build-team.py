@@ -37,8 +37,7 @@ CREAM, PLUM = (241, 234, 223), (84, 61, 113)
 def image(p):
     """Only the first group (the seven on the photo row) has a picture: their stick figure, or "Coming soon" until they have one.
     Venture partners, scouts and advisors have none anywhere, Teja's call on 2026-11-15 ("only us 7 should have images").
-    ponytail: photo() still knows how to fit their line portraits and older color photos ("portrait", "photo"), unused now. Kept
-    because this folder has no version history; to show them again, return `p.get("portrait") or p.get("photo")` for the others."""
+    The code that fitted their line portraits and older color photos was removed; it is in git history (before "Review fixes")."""
     return p.get("figure") if p in cards else None
 
 
@@ -52,58 +51,46 @@ def photo(p, up=""):
     if not image(p):
         return PH
     src, out = ROOT / "content" / image(p), OUT / "photos" / f'{slug(p["name"])}.webp'
-    if not out.exists() or out.stat().st_mtime < src.stat().st_mtime:
-        from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+    if not out.exists() or (src.exists() and out.stat().st_mtime < src.stat().st_mtime):  # the drawings are not in the repo: keep the processed photo
+        from PIL import Image, ImageDraw, ImageFilter, ImageOps
         n = 800  # a square file; the page clips it to a circle
         im = Image.open(src).convert("RGB")
-        if p.get("figure"):  # black marker and color fills on cream paper, the whole person, waving
-            im.thumbnail((1000, 1000), Image.LANCZOS)
-            tone = im.convert("L")
-            paper = tone.getpixel((8, 8))
-            # "figure_floor" in data.json: ignore the drawing below this share of its height. Jianing's was drawn over a photo
-            # that still shows from the waist down (her legs are lost in it), so hers stops at .64, where it is still clean.
-            floor = round(p.get("figure_floor", 1) * tone.height)
-            tone.paste(paper, (0, floor, tone.width, tone.height))
-            # Find the figure: paper is whatever the corner can reach without crossing something dark (120: a lower cutoff leaks
-            # through Gaurav's thin grey jacket lines), and the figure is what is left that is joined to the face. That drops
-            # stray dark bits: a shape behind Teja, what is left of the photo beside Jianing.
-            bg = tone.point(lambda v: 255 * (v > 120))
-            ImageDraw.floodfill(bg, (0, 0), 128)
-            who = bg.point(lambda v: 255 * (v != 128))
-            face = (who.width // 2, round(.3 * who.height))  # every one of these drawings has the face here
-            assert who.getpixel(face), f"{src.name}: no face at 30% down the middle, so the figure cannot be found from there"
-            ImageDraw.floodfill(who, face, 128)
-            who = who.point(lambda v: 255 * (v == 128))
-            x0, y0, x1, y1 = who.getbbox()
-            assert x0 > 0 and x1 < who.width and y1 < who.height, f"{src.name}: the figure runs to the edge, so its background came along (set figure_floor?)"
-            tone = tone.point(lambda v: min(255, round(v * 255 / paper)))  # paper is white, marker is black, the fills are greys between
-            tone.paste(255, mask=who.point(lambda v: 255 - v).filter(ImageFilter.MinFilter(3)))  # flat paper, but not right up against a line: its soft edge stays
-            # The circle shows a square of the drawing: head and shoulders, with room on the right for the waving hand. The heads
-            # are drawn at different sizes (Jianing's is three quarters of Congxing's), so each square is sized by its own head:
-            # crown to chin is 56% of the circle (at 60% Jianing's low wave was cut off), the crown sits 7.8% down, the middle of the head 42% across.
-            # "figure_chin" in data.json is where the chin is, as a share of the drawing's height, read off each drawing.
-            chin = round(p["figure_chin"] * tone.height)
-            row = who.crop((0, (y0 + chin) // 2, who.width, (y0 + chin) // 2 + 1)).tobytes()  # halfway down the head
-            mid = who.width // 2  # inside every head; the waving hand is a separate run on that row
-            head_x = (row.rfind(b"\0", 0, mid) + 1 + row.find(b"\0", mid)) / 2
-            w = round((chin - y0) / .56)
-            assert y0 + .922 * w <= floor, f"{src.name}: the circle would reach below figure_floor"
-            page = Image.new("L", (w, w), 255)
-            page.paste(tone, (round(.42 * w - head_x), round(.078 * w) - y0))
-            # One ink. In its own colors the drawing fought the site; as cream line on plum the faces were a negative and hard to tell apart.
-            page = ImageOps.colorize(page.resize((n, n), Image.LANCZOS), PLUM, CREAM)
-        elif p.get("portrait"):  # a purple line drawing on white paper
-            im = im.point(lambda v: 255 if v > 243 else v)  # the paper is not quite white: flatten its speckle
-            im = im.crop(im.convert("L").point(lambda v: 255 * (v < 235)).getbbox())  # trim the white around the drawing
-            k = min(.96 * n / im.width, .88 * n / im.height)  # every head about the same size, with room above it inside the circle
-            im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
-            page = Image.new("RGB", (n, n), "white")
-            page.paste(im, ((n - im.width) // 2, n - im.height))  # centered, shoulders running off the bottom of the circle
-            page = ImageChops.multiply(page, Image.new("RGB", (n, n), CREAM))  # white paper becomes the site's cream
-        else:  # an older color portrait: the middle square of it
-            m = min(im.size)
-            x, y = (im.width - m) // 2, (im.height - m) // 2
-            page = im.crop((x, y, x + m, y + m)).resize((n, n), Image.LANCZOS)
+        # black marker and color fills on cream paper, the whole person, waving
+        im.thumbnail((1000, 1000), Image.LANCZOS)
+        tone = im.convert("L")
+        paper = tone.getpixel((8, 8))
+        # "figure_floor" in data.json: ignore the drawing below this share of its height. Jianing's was drawn over a photo
+        # that still shows from the waist down (her legs are lost in it), so hers stops at .64, where it is still clean.
+        floor = round(p.get("figure_floor", 1) * tone.height)
+        tone.paste(paper, (0, floor, tone.width, tone.height))
+        # Find the figure: paper is whatever the corner can reach without crossing something dark (120: a lower cutoff leaks
+        # through Gaurav's thin grey jacket lines), and the figure is what is left that is joined to the face. That drops
+        # stray dark bits: a shape behind Teja, what is left of the photo beside Jianing.
+        bg = tone.point(lambda v: 255 * (v > 120))
+        ImageDraw.floodfill(bg, (0, 0), 128)
+        who = bg.point(lambda v: 255 * (v != 128))
+        face = (who.width // 2, round(.3 * who.height))  # every one of these drawings has the face here
+        assert who.getpixel(face), f"{src.name}: no face at 30% down the middle, so the figure cannot be found from there"
+        ImageDraw.floodfill(who, face, 128)
+        who = who.point(lambda v: 255 * (v == 128))
+        x0, y0, x1, y1 = who.getbbox()
+        assert x0 > 0 and x1 < who.width and y1 < who.height, f"{src.name}: the figure runs to the edge, so its background came along (set figure_floor?)"
+        tone = tone.point(lambda v: min(255, round(v * 255 / paper)))  # paper is white, marker is black, the fills are greys between
+        tone.paste(255, mask=who.point(lambda v: 255 - v).filter(ImageFilter.MinFilter(3)))  # flat paper, but not right up against a line: its soft edge stays
+        # The circle shows a square of the drawing: head and shoulders, with room on the right for the waving hand. The heads
+        # are drawn at different sizes (Jianing's is three quarters of Congxing's), so each square is sized by its own head:
+        # crown to chin is 56% of the circle (at 60% Jianing's low wave was cut off), the crown sits 7.8% down, the middle of the head 42% across.
+        # "figure_chin" in data.json is where the chin is, as a share of the drawing's height, read off each drawing.
+        chin = round(p["figure_chin"] * tone.height)
+        row = who.crop((0, (y0 + chin) // 2, who.width, (y0 + chin) // 2 + 1)).tobytes()  # halfway down the head
+        mid = who.width // 2  # inside every head; the waving hand is a separate run on that row
+        head_x = (row.rfind(b"\0", 0, mid) + 1 + row.find(b"\0", mid)) / 2
+        w = round((chin - y0) / .56)
+        assert y0 + .922 * w <= floor, f"{src.name}: the circle would reach below figure_floor"
+        page = Image.new("L", (w, w), 255)
+        page.paste(tone, (round(.42 * w - head_x), round(.078 * w) - y0))
+        # One ink. In its own colors the drawing fought the site; as cream line on plum the faces were a negative and hard to tell apart.
+        page = ImageOps.colorize(page.resize((n, n), Image.LANCZOS), PLUM, CREAM)
         out.parent.mkdir(exist_ok=True)
         page.save(out, quality=84, method=6)
     return f'<div class="ph"><img src="{up}photos/{out.name}" alt="" width="800" height="800"></div>'  # alt empty: the name is right next to it
@@ -129,6 +116,7 @@ PAGE = Template("""<!doctype html>
   <meta property="og:title" content="$title · Embedding VC">
   <meta property="og:description" content="$desc">
   <meta property="og:url" content="$url">
+  <link rel="canonical" href="$url">
   <meta property="og:image" content="${base}og.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="apple-touch-icon" href="${up}favicon.png">
@@ -137,7 +125,7 @@ PAGE = Template("""<!doctype html>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Literata&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="${up}site.css?v=12">
-  <script src="${up}analytics.js?v=1"></script>
+  <script src="${up}analytics.js?v=3"></script>
   <link rel="stylesheet" href="${up}team/team.css?v=13">
 </head>
 <body>
@@ -155,7 +143,7 @@ $main
     <nav><a href="https://www.linkedin.com/company/embeddingvc/" target="_blank" rel="noopener">LinkedIn</a><a href="https://x.com/embeddingvc" target="_blank" rel="noopener">X</a></nav>
   </footer>
 
-  <script src="${up}site.js?v=10"></script>
+  <script src="${up}site.js?v=11"></script>
 </body>
 </html>
 """)
@@ -216,6 +204,7 @@ index_main = "\n".join([
     url=BASE + "team/", base=BASE, up="../", current="page", main=index_main))
 
 pages = 0
+urls = [BASE + u for u in ("", "about/", "portfolio/", "team/", "terminal/")]  # sitemap.xml: every page, these first
 for p in team:
     if not has_page(p):
         continue
@@ -237,6 +226,12 @@ for p in team:
     (d / "index.html").write_text(PAGE.substitute(
         title=esc(p["name"]), desc=esc(f'{p["name"]}, {p["title"]} at Embedding VC.'),
         url=f'{BASE}team/{slug(p["name"])}/', base=BASE, up="../../", current="true", main=main))
+    urls.append(f'{BASE}team/{slug(p["name"])}/')
     pages += 1
 
 print(f"team/index.html: {len(cards)} cards, {len(partners)} venture partners, {len(scouts)} scouts, {len(advisors)} advisors; {pages} person pages")
+
+# For search engines (robots.txt points here). Written with the team pages because they are the pages that come and go.
+(OUT.parent / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                                        + "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
+print(f"sitemap.xml: {len(urls)} pages")
