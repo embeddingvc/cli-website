@@ -2,7 +2,7 @@
 // Data streams > Web > Measurement ID, it looks like G-XXXXXXXXXX). While it is empty nothing loads and nothing is tracked.
 // The site used to load GTM-TQ954FQ, which belongs to Root Ventures (copied over when the old site was forked), not to us.
 // The security policy in netlify.toml allows Google's analytics domains and nothing else.
-const GA_ID = '';
+const GA_ID = 'G-786DLB093X';
 
 if (/^G-[A-Z0-9]+$/.test(GA_ID)) {
   window.dataLayer = window.dataLayer || [];
