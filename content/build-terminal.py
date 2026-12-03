@@ -18,11 +18,12 @@ team = [{"key": p["name"].split()[0].lower(), "name": p["name"], "title": p["tit
         for p in people]
 assert len({p["key"] for p in team}) == len(team), "two people share a first name: give one of them a longer key"
 
-# whatis <company name, lowercase, no spaces>
+# whatis <company name, lowercase, no spaces>. The fund's companies only: the partners' own angel investments are on the
+# web portfolio page but were never in the terminal, and would double the list.
 cos = sorted(({"key": re.sub(r"[^a-z0-9]", "", c["name"].lower()), "name": c["name"], "url": c["website"],
                "desc": c["description"], "late": c["section"] == "Late Stage",
                "status": c["status_terminal"] if c["status_terminal"] != "Active" else None,
-               "news": c["news"], "git": c["github"]} for c in d["companies"]), key=lambda c: c["key"])
+               "news": c["news"], "git": c["github"]} for c in d["companies"] if c["section"] != "Angel"), key=lambda c: c["key"])
 assert len({c["key"] for c in cos}) == len(cos), "two companies end up with the same key"
 
 firm = {"welcome": d["firm"]["terminal_welcome"], "about": d["firm"]["about_terminal"],

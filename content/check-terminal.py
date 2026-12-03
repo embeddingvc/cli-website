@@ -7,13 +7,15 @@
 Needs Playwright: pip install playwright && playwright install
 """
 import json
+import os
 import pathlib
 import re
 import sys
 from playwright.sync_api import sync_playwright
 
-COMPANIES = json.loads((pathlib.Path(__file__).parent / "data.json").read_text())["companies"]
+COMPANIES = [c for c in json.loads((pathlib.Path(__file__).parent / "data.json").read_text())["companies"] if c["section"] != "Angel"]
 ALL, LATE = len(COMPANIES), sum(c["section"] == "Late Stage" for c in COMPANIES)
+NO_PICTURE = {"randy"}  # people with no photo or drawing yet: whois prints their text only
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
 fails = []
@@ -38,7 +40,7 @@ def fresh(browser, errors, **kw):
     # emulation resized the window). Nothing is broken, so it is not counted.
     note = lambda text: errors.append(f"{pg.url}: {text}") if "Transition was skipped" not in text else None
     pg.on("pageerror", lambda e: note(str(e)))
-    pg.on("console", lambda m: note(m.text) if m.type == "error" else None)
+    pg.on("console", lambda m: note(f"{m.text} ({m.location.get('url', '')})") if m.type == "error" else None)  # the file it is about
     return pg
 
 
@@ -79,14 +81,24 @@ def desktop(browser, name):
     check(10 < pg.evaluate("document.querySelector('#out .b:last-child').getBoundingClientRect().top") < 25, "a long list starts at the top of the window")
     cmd(pg, "whois roger")
     check("Roger Luo, Founder & Managing Partner" in last(pg) and "PhD in AI" in last(pg), "whois roger")
+    check(pg.locator("#out .b:last-child pre.art").count() == 1, "whois roger prints his picture")
+    # Value: protects=pictures stay out of copied text; fails_when=user-select:none is dropped from pre.art; why_new=no check read it; seam=none; no_claim=real clipboard contents
+    check(pg.evaluate("(() => { const s = getComputedStyle(document.querySelector('#out .b:last-child pre.art')); return (s.userSelect || s.webkitUserSelect) === 'none'; })()"),
+          "whois roger's picture is not selectable")
     check(pg.locator('#out .b:last-child a[href="https://www.linkedin.com/in/luojie/"]').count() == 1, "linkedin is a real link")
     pg.wait_for_timeout(150)
     check(pg.evaluate("(() => { const r = document.querySelector('input').getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; })()"),
           "after a short answer the prompt is on screen")
     cmd(pg, "whois gaurav")
     check("Gaurav Jain, Venture Fellow" in last(pg), "whois someone with no bio")
+    # every fund company and every person has a picture, except people with no photo yet (adding one must not fail this)
+    missing = pg.evaluate("[...TEAM.map(p => ['whois', p.key]), ...COS.map(c => ['whatis', c.key])].filter(([, k]) => !ART[k])")
+    check({k for _, k in missing} <= NO_PICTURE, f"everyone has a picture in art.js, missing: {missing}")
+    for verb, key in missing:
+        cmd(pg, f"{verb} {key}")
+        check(pg.locator("#out .b:last-child pre.art").count() == 0 and "not found" not in last(pg), f"{verb} {key}: text only, no picture")
     cmd(pg, "whois embedding vc")
-    check("early stage venture firm" in last(pg), "whois embedding vc")
+    check("early stage venture firm" in last(pg) and pg.locator("#out .b:last-child pre.art").count() == 1, "whois embedding vc")
     cmd(pg, "whois embedding labs")
     check("research foundry" in last(pg) and "hello@embedding.studio" in last(pg), "whois embedding labs")
     check(pg.locator('#out .b:last-child a[href="mailto:hello@embedding.studio"]').count() == 1, "email is a mailto link")
@@ -94,6 +106,9 @@ def desktop(browser, name):
     check("User nobody not found" in last(pg), "whois unknown")
     cmd(pg, "whatis respell")
     check("Acquired by Salesforce" in last(pg) and "Latest News" in last(pg), "whatis respell")
+    check(pg.locator("#out .b:last-child pre.art").count() == 1, "whatis respell prints its logo")
+    cmd(pg, "whatis weride")
+    check("not found" in last(pg), "angel investments are not in the terminal")
     cmd(pg, "whatis nosuch")
     check("not found" in last(pg), "whatis unknown")
     for gone in ["email", "locate"]:  # the firm email and street address came off the site 2026-11-22
@@ -229,6 +244,8 @@ def phone(browser, name):
     check(cells(pg) == ALL * 2, "phone: tapping portfolio runs it")
     pg.locator('#out .b:last-child [data-run="whatis anthropic"]').tap()
     check("Anthropic" in last(pg), "phone: tapping a company runs whatis")
+    check(pg.evaluate("(() => { const e = document.querySelector('#out .b:last-child pre.art'); return !!e && e.scrollWidth <= e.clientWidth; })()"),
+          "phone: the company's picture fits the screen")
     no_sideways_scroll(pg, "phone")
     pg.wait_for_timeout(150)
     pg.locator("button.go").tap()
@@ -248,7 +265,97 @@ def hardened(browser, name):
         pg.goto(BASE + "terminal/" + tail)
         pg.wait_for_timeout(300)
         check("/terminal/" in pg.url and (pg.locator("#out .b").count() == 2) == runs, f"a link ending {tail[:30]} {'runs' if runs else 'is ignored'}")
+        if tail == "#whois-roger":
+            check(pg.locator("#out .b:last-child pre.art").count() == 1, "#whois-roger prints his picture")
         pg.context.close()
+
+    # the pictures are optional: with art.js failing to load, a #whois link and typed commands still answer, in text
+    seen = len(errors)
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
+    pg.route("**/terminal/art.js*", lambda route: route.abort())
+    pg.goto(BASE + "terminal/#whois-roger")
+    pg.wait_for_timeout(300)
+    check("Roger Luo" in last(pg) and pg.locator("#out pre.art").count() == 0, "without art.js, #whois-roger still answers")
+    cmd(pg, "whatis groq")
+    check("Groq" in last(pg), "without art.js, whatis still answers")
+    pg.context.close()
+
+    # and a stalled art.js (a request that never answers) does not hold the terminal up: it starts and answers in text
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
+    held = []  # requests for art.js, never answered; aborted before closing so Playwright has nothing left pending
+    pg.route("**/terminal/art.js*", lambda route: held.append(route))
+    pg.goto(BASE + "terminal/", wait_until="commit")
+    pg.wait_for_timeout(1500)
+    started = pg.locator("#out .b").count() == 1
+    check(started, "with art.js stalled, the terminal still starts")
+    if started:
+        cmd(pg, "whatis groq")
+        check("Groq" in last(pg), "with art.js stalled, whatis still answers")
+    for r in held: r.abort()
+    held.clear()
+    pg.context.close()
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})  # a fresh page: a new hash alone wouldn't reload
+    pg.route("**/terminal/art.js*", lambda route: held.append(route))
+    pg.goto(BASE + "terminal/#whois-roger", wait_until="commit")
+    pg.wait_for_timeout(300)
+    cmd(pg, "help")  # typed while the link is still waiting: the link answers first, then help
+    pg.wait_for_timeout(300)
+    blocks = pg.locator("#out .b")
+    check(blocks.count() == 3 and "Roger Luo" in blocks.nth(1).inner_text() and "help" in last(pg),
+          "with art.js stalled, #whois-roger still answers, before what was typed")
+    for r in held: r.abort()
+    held.clear()
+    pg.context.close()
+    # nothing typed: the one-second timer answers the link on its own, in text
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
+    pg.route("**/terminal/art.js*", lambda route: held.append(route))
+    pg.goto(BASE + "terminal/#whois-roger", wait_until="commit")
+    pg.wait_for_timeout(1500)
+    check(pg.locator("#out .b").count() == 2 and "Roger Luo" in last(pg) and pg.locator("#out pre.art").count() == 0,
+          "with art.js stalled and nothing typed, #whois-roger answers after a second")
+    for r in held: r.abort()
+    held.clear()
+    pg.context.close()
+    # Ctrl+C while the link waits: the link answers first, then the ^C line
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
+    pg.route("**/terminal/art.js*", lambda route: held.append(route))
+    pg.goto(BASE + "terminal/#whois-roger", wait_until="commit")
+    pg.wait_for_timeout(300)
+    pg.locator("input").type("ab")
+    pg.keyboard.press("Control+c")
+    blocks = pg.locator("#out .b")
+    check(blocks.count() == 3 and "Roger Luo" in blocks.nth(1).inner_text() and last(pg).strip().endswith("ab^C"),
+          "with art.js stalled, Ctrl+C lands after #whois-roger's answer")
+    for r in held: r.abort()
+    held.clear()
+    pg.context.close()
+    # Value: protects=Ctrl+L and tapping a [data-run] button run a waiting #link first, so it never lands after them;
+    # fails_when=deepGo() is dropped from the Ctrl+L or click handler; why_new=only typed Enter and Ctrl+C were covered;
+    # seam=none; no_claim=Tab completion ordering (same one-line call, not driven here)
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
+    pg.route("**/terminal/art.js*", lambda route: held.append(route))
+    pg.goto(BASE + "terminal/#whois-roger", wait_until="commit")
+    pg.wait_for_timeout(300)
+    pg.locator("input").focus()
+    pg.keyboard.press("Control+l")
+    pg.wait_for_timeout(1300)  # past the one-second timer: an unanswered link would print now
+    check(pg.locator("#out .b").count() == 1 and "Roger Luo" not in pg.locator("#out").inner_text(),
+          "with art.js stalled, Ctrl+L clears #whois-roger's answer instead of being followed by it")
+    for r in held: r.abort()
+    held.clear()
+    pg.context.close()
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
+    pg.route("**/terminal/art.js*", lambda route: held.append(route))
+    pg.goto(BASE + "terminal/#whois-roger", wait_until="commit")
+    pg.wait_for_timeout(300)
+    pg.locator('[data-run="help"]').first.click()
+    pg.wait_for_timeout(300)
+    blocks = pg.locator("#out .b")
+    check(blocks.count() == 3 and "Roger Luo" in blocks.nth(1).inner_text() and "help" in last(pg),
+          "with art.js stalled, clicking a command lands after #whois-roger's answer")
+    for r in held: r.abort()
+    pg.context.close()
+    errors[seen:] = [e for e in errors[seen:] if "art.js" not in e]  # the blocked or held file itself
 
     pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
     pg.goto(BASE + "terminal/")
@@ -297,7 +404,10 @@ def hardened(browser, name):
 
 
 with sync_playwright() as p:
-    for name in ["chromium", "webkit", "firefox"]:
+    # CHECK_BROWSERS=chromium,webkit runs a subset, e.g. where Firefox can't start headless; all three by default
+    names = [b.strip() for b in os.environ.get("CHECK_BROWSERS", "chromium,webkit,firefox").split(",") if b.strip()]
+    assert names and set(names) <= {"chromium", "webkit", "firefox"}, f"CHECK_BROWSERS: {names}"
+    for name in names:
         print(name)
         browser = getattr(p, name).launch()
         desktop(browser, name)
