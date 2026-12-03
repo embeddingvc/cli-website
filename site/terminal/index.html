@@ -47,11 +47,12 @@
     /* whois / whatis pictures, white as before. --w is the picture's width in characters: when #out is narrower than
        that, the font shrinks until it fits (a monospace character is ~0.6em wide), instead of wrapping into noise.
        Measured on #out (cqw), not the window, so a desktop scrollbar can't push the last column out; browsers without
-       cqw (Safari before 16, Chrome before 105) skip that line and use the window. Not selectable: copying an answer
-       copies the text, not 20 lines of art. */
+       cqw (Safari before 16, Chrome before 105) use the window (in @supports: with var() in it, an unknown unit would only
+       fail after the fallback was dropped). Not selectable: copying an answer copies the text, not 20 lines of art. */
     #out { container-type: inline-size; }
-    pre.art { color: #fff; font-size: min(15px, calc((100vw - 48px) / var(--w) / 0.61)); font-size: min(15px, calc(100cqw / var(--w) / 0.61));
+    pre.art { color: #fff; font-size: min(15px, calc((100vw - 48px) / var(--w) / 0.61));
       line-height: 1.133; -webkit-user-select: none; user-select: none; }
+    @supports (width: 1cqw) { pre.art { font-size: min(15px, calc(100cqw / var(--w) / 0.61)); } }
 
     /* Three sizes of the logo, as before: the one that fits the window shows. 15px monospace is ~9px a character. */
     .l1, .l2 { display: none; }
@@ -150,7 +151,8 @@
     const print = (s = '') => add(`<div>${fmt(s) || '<br>'}</div>`);
     const rows = list => add(`<div class="t">${list.map(([a, b]) => `<span>${fmt(a)}</span><span>${fmt(b || '')}</span>`).join('')}</div>`);
     // the picture for a person or company, if art.js has one (and loaded)
-    const art = key => { const a = typeof ART === 'object' && ART[key]; if (a) add(`<pre class="art" aria-hidden="true" style="--w:${Math.max(...a.split('\n').map(l => l.length))}">${esc(a)}</pre>`); };
+    // (its own string only, so a key like "constructor" can't pick up Object's; the \n keeps the first row, which <pre> drops)
+    const art = key => { const a = typeof ART === 'object' && Object.hasOwn(ART, key) && ART[key]; if (typeof a === 'string' && a) add(`<pre class="art" aria-hidden="true" style="--w:${Math.max(...a.split('\n').map(l => l.length))}">\n${esc(a)}</pre>`); };
     const echo = typed => { block(); add(`<div><span class="ps">${ps.innerHTML}</span> ${esc(typed)}</div>`); };
 
     // ---- state
@@ -340,10 +342,10 @@
     }
 
     // ---- input
-    form.onsubmit = e => { e.preventDefault(); const v = input.value; input.value = ''; run(v); };
+    form.onsubmit = e => { e.preventDefault(); const v = input.value; input.value = ''; deepGo(); run(v); }; // a waiting link answers first
     document.onclick = e => {
       const b = e.target.closest('[data-run]');
-      if (b) { run(b.dataset.run); if (fine) input.focus({ preventScroll: true }); }
+      if (b) { deepGo(); run(b.dataset.run); if (fine) input.focus({ preventScroll: true }); }
       else if (!e.target.closest('a') && getSelection().isCollapsed) input.focus(); // click anywhere to type, unless text is being selected
     };
     document.onkeydown = e => {
@@ -374,13 +376,14 @@
     let deep = '';
     try { deep = decodeURIComponent(location.hash.slice(1, 200)).replace(/-/g, ' ').trim().toLowerCase(); } catch (e) {}
     const [dc, ...da] = deep.split(/\s+/);
+    let deepGo = () => {}; // runs the link's command once; the prompt and buttons call it first, so the link never lands after them
     // after art.js (deferred, so it has run by DOMContentLoaded): a #whois-roger link prints Roger's picture too.
     // DOMContentLoaded waits for art.js, so if that file stalls, answer in text after a second rather than not at all.
     if (['help', 'team', 'portfolio', 'konami'].includes(deep) || [da.join(' '), da.join('')].some(arg => (ARGS[dc] || []).includes(arg))) { // "whatis-magic-school" too
       let ran = false;
-      const go = () => { if (!ran) { ran = true; run(deep); } };
-      addEventListener('DOMContentLoaded', go);
-      setTimeout(go, 1000);
+      deepGo = () => { if (!ran) { ran = true; run(deep); } };
+      addEventListener('DOMContentLoaded', deepGo);
+      setTimeout(deepGo, 1000);
     }
     if (fine) input.focus();
   </script>

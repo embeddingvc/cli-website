@@ -276,11 +276,11 @@ def hardened(browser, name):
     cmd(pg, "whatis groq")
     check("Groq" in last(pg), "without art.js, whatis still answers")
     pg.context.close()
-    errors[seen:] = [e for e in errors[seen:] if "art.js" not in e and "Failed to load resource" not in e]  # the blocked file itself
 
     # and a stalled art.js (a request that never answers) does not hold the terminal up: it starts and answers in text
     pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
-    pg.route("**/terminal/art.js*", lambda route: None)  # never answered
+    held = []  # requests for art.js, never answered; aborted before closing so Playwright has nothing left pending
+    pg.route("**/terminal/art.js*", lambda route: held.append(route))
     pg.goto(BASE + "terminal/", wait_until="commit")
     pg.wait_for_timeout(1500)
     started = pg.locator("#out .b").count() == 1
@@ -288,15 +288,21 @@ def hardened(browser, name):
     if started:
         cmd(pg, "whatis groq")
         check("Groq" in last(pg), "with art.js stalled, whatis still answers")
-    pg.unroute_all(behavior="ignoreErrors")  # the request left hanging, so closing doesn't print a traceback
+    for r in held: r.abort()
+    held.clear()
     pg.context.close()
     pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})  # a fresh page: a new hash alone wouldn't reload
-    pg.route("**/terminal/art.js*", lambda route: None)
+    pg.route("**/terminal/art.js*", lambda route: held.append(route))
     pg.goto(BASE + "terminal/#whois-roger", wait_until="commit")
-    pg.wait_for_timeout(2000)
-    check("Roger Luo" in last(pg), "with art.js stalled, #whois-roger still answers")
-    pg.unroute_all(behavior="ignoreErrors")
+    pg.wait_for_timeout(300)
+    cmd(pg, "help")  # typed while the link is still waiting: the link answers first, then help
+    pg.wait_for_timeout(300)
+    blocks = pg.locator("#out .b")
+    check(blocks.count() == 3 and "Roger Luo" in blocks.nth(1).inner_text() and "help" in last(pg),
+          "with art.js stalled, #whois-roger still answers, before what was typed")
+    for r in held: r.abort()
     pg.context.close()
+    errors[seen:] = [e for e in errors[seen:] if "art.js" not in e and "Failed to load resource" not in e]  # the blocked or held file itself
 
     pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
     pg.goto(BASE + "terminal/")

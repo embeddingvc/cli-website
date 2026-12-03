@@ -62,21 +62,24 @@ with sync_playwright() as pw:
         // Put each picture on white first, the background the old terminal's pictures were made against.
         const flat = url => new Promise((ok, no) => {
             const img = new Image();
-            img.onload = () => {
+            img.onload = () => { try {
                 const c = Object.assign(document.createElement('canvas'), { width: img.naturalWidth, height: img.naturalHeight }), g = c.getContext('2d');
                 g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
                 ok(c.toDataURL('image/png'));
-            };
-            img.onerror = no;
+            } catch (e) { no(e); } };
+            img.onerror = () => no(new Error('cannot read the image'));
             img.src = url;
         });
-        return Promise.all(jobs.map(([key, url, [width, height], inverse]) => flat(url).then(flatUrl => new Promise((done, fail) => {
+        // a picture that fails or never finishes stops the build with its key, instead of hanging it
+        const named = (key, p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timed out')), 30000))])
+            .catch(e => { throw new Error(`${key}: ${e && e.message || e}`); });
+        return Promise.all(jobs.map(([key, url, [width, height], inverse]) => named(key, flat(url).then(flatUrl => new Promise((done, fail) => {
         let aa = aalib.read.image.fromURL(flatUrl).map(aalib.aa({ width, height }));
         if (inverse) aa = aa.map(aalib.filter.inverse());
         // charset as the old site wrote it: the array joined into a string, so the commas are characters too
         aa.map(aalib.render.html({ el: document.createElement('pre'), charset: aalib.charset.SIMPLE_CHARSET + ' ' }))
           .subscribe(el => done([key, el.textContent.replace(/[ \\t]+$/gm, '')]), fail);
-    })))).then(Object.fromEntries); }""", [[k, data_url(img), size, inv] for k, img, size, inv in jobs])
+    }))))).then(Object.fromEntries); }""", [[k, data_url(img), size, inv] for k, img, size, inv in jobs])
     browser.close()
 
 out = ROOT / "site" / "terminal" / "art.js"
