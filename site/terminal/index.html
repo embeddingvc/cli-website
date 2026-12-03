@@ -47,10 +47,10 @@
     /* whois / whatis pictures, white as before. --w is the picture's width in characters: when #out is narrower than
        that, the font shrinks until it fits (a monospace character is ~0.6em wide), instead of wrapping into noise.
        Measured on #out (cqw), not the window, so a desktop scrollbar can't push the last column out; browsers without
-       cqw (Safari before 16, Chrome before 105) use the window (in @supports: with var() in it, an unknown unit would only
+       cqw (Safari before 16, Chrome before 105) use the window, less the padding and a scrollbar (in @supports: with var() in it, an unknown unit would only
        fail after the fallback was dropped). Not selectable: copying an answer copies the text, not 20 lines of art. */
     #out { container-type: inline-size; }
-    pre.art { color: #fff; font-size: min(15px, calc((100vw - 48px) / var(--w) / 0.61));
+    pre.art { color: #fff; font-size: min(15px, calc((100vw - 65px) / var(--w) / 0.61));
       line-height: 1.133; -webkit-user-select: none; user-select: none; }
     @supports (width: 1cqw) { pre.art { font-size: min(15px, calc(100cqw / var(--w) / 0.61)); } }
 
@@ -87,7 +87,7 @@
   <noscript><p>The terminal needs JavaScript. <a href="../">Go to the web version</a>.</p></noscript>
 
   <script src="data.js?v=6"></script>
-  <script src="art.js?v=2" defer></script> <!-- pictures are optional: the terminal starts without waiting for them -->
+  <script src="art.js?v=3" defer></script> <!-- pictures are optional: the terminal starts without waiting for them -->
   <script>
     // ---- art (static). Generated with patorjk.com/software/taag: "miniwi" for the narrow one, "ANSI Shadow" for the others.
     const LOGOS = [`

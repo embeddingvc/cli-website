@@ -82,7 +82,11 @@ with sync_playwright() as pw:
     }))))).then(Object.fromEntries); }""", [[k, data_url(img), size, inv] for k, img, size, inv in jobs])
     browser.close()
 
-out = ROOT / "site" / "terminal" / "art.js"
+# A wide logo fills only the middle rows of its box: drop the blank rows above and below (the <pre> adds its own margin).
+# A picture with no ink at all comes out empty, and the terminal prints that entry as text only.
+art = {k: re.sub(r"^(?:[ \t]*\n)+|(?:\n[ \t]*)+$", "", v) for k, v in art.items()}
+
+out =ROOT / "site" / "terminal" / "art.js"
 out.write_text("// Built by content/build-art.py. Rebuild it, don't edit this file.\n"
                f"const ART = {json.dumps(art, ensure_ascii=False, indent=0)};\n")
 print(f"terminal/art.js: {len(art)} pictures, {out.stat().st_size // 1024} KB" + (f"; none for {', '.join(missing)}" if missing else ""))
