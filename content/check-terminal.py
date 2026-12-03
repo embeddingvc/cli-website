@@ -12,7 +12,7 @@ import re
 import sys
 from playwright.sync_api import sync_playwright
 
-COMPANIES = json.loads((pathlib.Path(__file__).parent / "data.json").read_text())["companies"]
+COMPANIES = [c for c in json.loads((pathlib.Path(__file__).parent / "data.json").read_text())["companies"] if c["section"] != "Angel"]
 ALL, LATE = len(COMPANIES), sum(c["section"] == "Late Stage" for c in COMPANIES)
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
@@ -79,14 +79,17 @@ def desktop(browser, name):
     check(10 < pg.evaluate("document.querySelector('#out .b:last-child').getBoundingClientRect().top") < 25, "a long list starts at the top of the window")
     cmd(pg, "whois roger")
     check("Roger Luo, Founder & Managing Partner" in last(pg) and "PhD in AI" in last(pg), "whois roger")
+    check(pg.locator("#out .b:last-child pre.art").count() == 1, "whois roger prints his picture")
     check(pg.locator('#out .b:last-child a[href="https://www.linkedin.com/in/luojie/"]').count() == 1, "linkedin is a real link")
     pg.wait_for_timeout(150)
     check(pg.evaluate("(() => { const r = document.querySelector('input').getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; })()"),
           "after a short answer the prompt is on screen")
     cmd(pg, "whois gaurav")
     check("Gaurav Jain, Venture Fellow" in last(pg), "whois someone with no bio")
+    cmd(pg, "whois randy")
+    check("Randy" in last(pg) and pg.locator("#out .b:last-child pre.art").count() == 0, "whois someone with no picture")
     cmd(pg, "whois embedding vc")
-    check("early stage venture firm" in last(pg), "whois embedding vc")
+    check("early stage venture firm" in last(pg) and pg.locator("#out .b:last-child pre.art").count() == 1, "whois embedding vc")
     cmd(pg, "whois embedding labs")
     check("research foundry" in last(pg) and "hello@embedding.studio" in last(pg), "whois embedding labs")
     check(pg.locator('#out .b:last-child a[href="mailto:hello@embedding.studio"]').count() == 1, "email is a mailto link")
@@ -94,6 +97,9 @@ def desktop(browser, name):
     check("User nobody not found" in last(pg), "whois unknown")
     cmd(pg, "whatis respell")
     check("Acquired by Salesforce" in last(pg) and "Latest News" in last(pg), "whatis respell")
+    check(pg.locator("#out .b:last-child pre.art").count() == 1, "whatis respell prints its logo")
+    cmd(pg, "whatis weride")
+    check("not found" in last(pg), "angel investments are not in the terminal")
     cmd(pg, "whatis nosuch")
     check("not found" in last(pg), "whatis unknown")
     for gone in ["email", "locate"]:  # the firm email and street address came off the site 2026-11-22

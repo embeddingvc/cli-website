@@ -17,7 +17,8 @@
   <link rel="icon" href="../favicon.png">
   <style>
     /* The firm's terminal, rebuilt as ordinary text on the page. The old one (embedding.vc) drew to a canvas with
-       xterm.js and turned ~45 images into ASCII on every load and resize, which is where the lag came from.
+       xterm.js and turned ~45 images into ASCII on every load and resize, which is where the lag came from. The same
+       pictures are now made once, ahead of time (art.js, from content/build-art.py), and printed as text.
        Here the output is real text, links and buttons, and the prompt is a real <input>, so wrapping, scrolling,
        selecting and the phone keyboard are the browser's own.
        Look copied from the old one: black, Courier, xterm's default (Tango) colors, logo in the Labs lavender. */
@@ -43,6 +44,9 @@
     .b > .t { max-width: none; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 2ch; }
     pre { font: 15px/17px Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace; color: #b5a8d5; overflow: hidden;
       padding: 17px 0; } /* the blank rows the old one printed around its art */
+    /* whois / whatis pictures, white as before. --w is the picture's width in characters: on a narrow screen the font
+       shrinks until it fits (a monospace character is ~0.6em wide), instead of wrapping into noise. */
+    pre.art { color: #fff; font-size: min(15px, calc((100vw - 48px) / var(--w) / 0.61)); line-height: 1.133; }
 
     /* Three sizes of the logo, as before: the one that fits the window shows. 15px monospace is ~9px a character. */
     .l1, .l2 { display: none; }
@@ -76,7 +80,8 @@
   </form>
   <noscript><p>The terminal needs JavaScript. <a href="../">Go to the web version</a>.</p></noscript>
 
-  <script src="data.js?v=5"></script>
+  <script src="data.js?v=6"></script>
+  <script src="art.js?v=1"></script>
   <script>
     // ---- art (static). Generated with patorjk.com/software/taag: "miniwi" for the narrow one, "ANSI Shadow" for the others.
     const LOGOS = [`
@@ -139,6 +144,8 @@
     const add = html => cur.insertAdjacentHTML('beforeend', html);
     const print = (s = '') => add(`<div>${fmt(s) || '<br>'}</div>`);
     const rows = list => add(`<div class="t">${list.map(([a, b]) => `<span>${fmt(a)}</span><span>${fmt(b || '')}</span>`).join('')}</div>`);
+    // the picture for a person or company, if art.js has one (and loaded)
+    const art = key => { const a = typeof ART === 'object' && ART[key]; if (a) add(`<pre class="art" aria-hidden="true" style="--w:${Math.max(...a.split('\n').map(l => l.length))}">${esc(a)}</pre>`); };
     const echo = typed => { block(); add(`<div><span class="ps">${ps.innerHTML}</span> ${esc(typed)}</div>`); };
 
     // ---- state
@@ -185,8 +192,8 @@
       whois(a) {
         const q = a.join(' ').toLowerCase(), p = TEAM.find(p => p.key === q || p.name.toLowerCase() === q); // "roger" or "roger luo"
         if (q.includes('labs')) { add(`<pre>${LABS}</pre>`); print(FIRM.labs); print(); print(FIRM.fir); }
-        else if (['embedding', 'vc', 'embedding vc'].includes(q)) { print(FIRM.about); print(); print('Try [[team]] to learn more about our team.'); }
-        else if (p) { print(`${p.name}, ${p.title}`); print(p.url); if (p.bio) { print(); print(p.bio); } }
+        else if (['embedding', 'vc', 'embedding vc'].includes(q)) { art('embedding'); print(FIRM.about); print(); print('Try [[team]] to learn more about our team.'); }
+        else if (p) { art(p.key); print(`${p.name}, ${p.title}`); print(p.url); if (p.bio) { print(); print(p.bio); } }
         else {
           print(q ? `User ${q} not found. Try:` : '[[whois]]: Learn about the firm, or an investor - usage:');
           print();
@@ -204,6 +211,7 @@
         const c = COS.find(c => c.key === q) || COS.find(c => q && c.key.startsWith(q)) || COS.find(c => first && c.key.startsWith(first));
         if (!said) return C.portfolio([]);
         if (!c) return `Portfolio company ${said} not found. Should we talk to them? Email us: ${FIRM.investors}`;
+        art(c.key);
         rows([[c.name, c.url]]);
         for (const [label, v] of [['', c.desc], ['Company Status: ', c.status], ['Latest News: ', c.news], ['OSS Github: ', c.git]]) {
           if (v) { print(); print(label + v); }
@@ -296,7 +304,7 @@
     for (const [alias, cmd] of Object.entries({ quit: 'exit', stop: 'exit', logout: 'exit', hi: 'hello', hey: 'hello', claude: 'gpt', chatgpt: 'gpt', llm: 'gpt',
       ':wq': ':q', ':q!': ':q', ':x': ':q', tea: 'coffee', zsh: 'clear', top: 'ps', killall: 'kill', fdisk: 'rm',
       tail: 'cat', less: 'cat', head: 'cat', more: 'cat', ftp: 'curl', ssh: 'curl', sftp: 'curl' })) C[alias] = C[cmd];
-    // ponytail: left out of the port: ASCII portraits and logos (the lag), the root user and README.md, grep/find/finger/groups,
+    // ponytail: left out of the port: the root user and README.md, grep/find/finger/groups,
     // man/ge/privacy (already broken on the old site), and eval, which ran whatever a link's #hash told it to.
 
     function run(line) {
