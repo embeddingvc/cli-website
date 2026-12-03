@@ -40,7 +40,7 @@ def fresh(browser, errors, **kw):
     # emulation resized the window). Nothing is broken, so it is not counted.
     note = lambda text: errors.append(f"{pg.url}: {text}") if "Transition was skipped" not in text else None
     pg.on("pageerror", lambda e: note(str(e)))
-    pg.on("console", lambda m: note(m.text) if m.type == "error" else None)
+    pg.on("console", lambda m: note(f"{m.text} ({m.location.get('url', '')})") if m.type == "error" else None)  # the file it is about
     return pg
 
 
@@ -89,11 +89,11 @@ def desktop(browser, name):
     cmd(pg, "whois gaurav")
     check("Gaurav Jain, Venture Fellow" in last(pg), "whois someone with no bio")
     # every fund company and every person has a picture, except people with no photo yet (adding one must not fail this)
-    missing = pg.evaluate("[...TEAM.map(p => p.key), ...COS.map(c => c.key)].filter(k => !ART[k])")
-    check(set(missing) <= NO_PICTURE, f"everyone has a picture in art.js, missing: {missing}")
-    for key in missing:
-        cmd(pg, f"whois {key}")
-        check(pg.locator("#out .b:last-child pre.art").count() == 0 and "not found" not in last(pg), f"whois {key}: text only, no picture")
+    missing = pg.evaluate("[...TEAM.map(p => ['whois', p.key]), ...COS.map(c => ['whatis', c.key])].filter(([, k]) => !ART[k])")
+    check({k for _, k in missing} <= NO_PICTURE, f"everyone has a picture in art.js, missing: {missing}")
+    for verb, key in missing:
+        cmd(pg, f"{verb} {key}")
+        check(pg.locator("#out .b:last-child pre.art").count() == 0 and "not found" not in last(pg), f"{verb} {key}: text only, no picture")
     cmd(pg, "whois embedding vc")
     check("early stage venture firm" in last(pg) and pg.locator("#out .b:last-child pre.art").count() == 1, "whois embedding vc")
     cmd(pg, "whois embedding labs")
@@ -302,7 +302,7 @@ def hardened(browser, name):
           "with art.js stalled, #whois-roger still answers, before what was typed")
     for r in held: r.abort()
     pg.context.close()
-    errors[seen:] = [e for e in errors[seen:] if "art.js" not in e and "Failed to load resource" not in e]  # the blocked or held file itself
+    errors[seen:] = [e for e in errors[seen:] if "art.js" not in e]  # the blocked or held file itself
 
     pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
     pg.goto(BASE + "terminal/")

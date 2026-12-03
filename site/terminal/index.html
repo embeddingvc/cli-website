@@ -151,8 +151,8 @@
     const print = (s = '') => add(`<div>${fmt(s) || '<br>'}</div>`);
     const rows = list => add(`<div class="t">${list.map(([a, b]) => `<span>${fmt(a)}</span><span>${fmt(b || '')}</span>`).join('')}</div>`);
     // the picture for a person or company, if art.js has one (and loaded)
-    // (its own string only, so a key like "constructor" can't pick up Object's; the \n keeps the first row, which <pre> drops)
-    const art = key => { const a = typeof ART === 'object' && Object.hasOwn(ART, key) && ART[key]; if (typeof a === 'string' && a) add(`<pre class="art" aria-hidden="true" style="--w:${Math.max(...a.split('\n').map(l => l.length))}">\n${esc(a)}</pre>`); };
+    // (its own string only, through hasOwnProperty, which every browser has, so a key like "constructor" can't pick up Object's; the \n keeps the first row, which <pre> drops)
+    const art = key => { const a = typeof ART === 'object' && Object.prototype.hasOwnProperty.call(ART, key) && ART[key]; if (typeof a === 'string' && a) add(`<pre class="art" aria-hidden="true" style="--w:${Math.max(...a.split('\n').map(l => l.length))}">\n${esc(a)}</pre>`); };
     const echo = typed => { block(); add(`<div><span class="ps">${ps.innerHTML}</span> ${esc(typed)}</div>`); };
 
     // ---- state
@@ -357,12 +357,15 @@
         input.value = hist[hi] || '';
       } else if (e.key === 'Tab' && input.value) {
         e.preventDefault();
+        deepGo();
         complete();
       } else if (e.ctrlKey && e.key === 'l') {
         e.preventDefault();
+        deepGo();
         C.clear();
         scrollTo(0, 0);
       } else if (e.ctrlKey && e.key === 'c' && input.selectionStart === input.selectionEnd) {
+        deepGo();
         echo(input.value + '^C');
         input.value = '';
       }
@@ -376,7 +379,7 @@
     let deep = '';
     try { deep = decodeURIComponent(location.hash.slice(1, 200)).replace(/-/g, ' ').trim().toLowerCase(); } catch (e) {}
     const [dc, ...da] = deep.split(/\s+/);
-    let deepGo = () => {}; // runs the link's command once; the prompt and buttons call it first, so the link never lands after them
+    let deepGo = () => {}; // runs the link's command once; the prompt, buttons and keys call it first, so the link never lands after them
     // after art.js (deferred, so it has run by DOMContentLoaded): a #whois-roger link prints Roger's picture too.
     // DOMContentLoaded waits for art.js, so if that file stalls, answer in text after a second rather than not at all.
     if (['help', 'team', 'portfolio', 'konami'].includes(deep) || [da.join(' '), da.join('')].some(arg => (ARGS[dc] || []).includes(arg))) { // "whatis-magic-school" too
