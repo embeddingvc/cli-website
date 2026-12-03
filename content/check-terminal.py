@@ -82,6 +82,9 @@ def desktop(browser, name):
     cmd(pg, "whois roger")
     check("Roger Luo, Founder & Managing Partner" in last(pg) and "PhD in AI" in last(pg), "whois roger")
     check(pg.locator("#out .b:last-child pre.art").count() == 1, "whois roger prints his picture")
+    # Value: protects=pictures stay out of copied text; fails_when=user-select:none is dropped from pre.art; why_new=no check read it; seam=none; no_claim=real clipboard contents
+    check(pg.evaluate("(() => { const s = getComputedStyle(document.querySelector('#out .b:last-child pre.art')); return (s.userSelect || s.webkitUserSelect) === 'none'; })()"),
+          "whois roger's picture is not selectable")
     check(pg.locator('#out .b:last-child a[href="https://www.linkedin.com/in/luojie/"]').count() == 1, "linkedin is a real link")
     pg.wait_for_timeout(150)
     check(pg.evaluate("(() => { const r = document.querySelector('input').getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; })()"),
@@ -300,6 +303,56 @@ def hardened(browser, name):
     blocks = pg.locator("#out .b")
     check(blocks.count() == 3 and "Roger Luo" in blocks.nth(1).inner_text() and "help" in last(pg),
           "with art.js stalled, #whois-roger still answers, before what was typed")
+    for r in held: r.abort()
+    held.clear()
+    pg.context.close()
+    # nothing typed: the one-second timer answers the link on its own, in text
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
+    pg.route("**/terminal/art.js*", lambda route: held.append(route))
+    pg.goto(BASE + "terminal/#whois-roger", wait_until="commit")
+    pg.wait_for_timeout(1500)
+    check(pg.locator("#out .b").count() == 2 and "Roger Luo" in last(pg) and pg.locator("#out pre.art").count() == 0,
+          "with art.js stalled and nothing typed, #whois-roger answers after a second")
+    for r in held: r.abort()
+    held.clear()
+    pg.context.close()
+    # Ctrl+C while the link waits: the link answers first, then the ^C line
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
+    pg.route("**/terminal/art.js*", lambda route: held.append(route))
+    pg.goto(BASE + "terminal/#whois-roger", wait_until="commit")
+    pg.wait_for_timeout(300)
+    pg.locator("input").type("ab")
+    pg.keyboard.press("Control+c")
+    blocks = pg.locator("#out .b")
+    check(blocks.count() == 3 and "Roger Luo" in blocks.nth(1).inner_text() and last(pg).strip().endswith("ab^C"),
+          "with art.js stalled, Ctrl+C lands after #whois-roger's answer")
+    for r in held: r.abort()
+    held.clear()
+    pg.context.close()
+    # Value: protects=Ctrl+L and tapping a [data-run] button run a waiting #link first, so it never lands after them;
+    # fails_when=deepGo() is dropped from the Ctrl+L or click handler; why_new=only typed Enter and Ctrl+C were covered;
+    # seam=none; no_claim=Tab completion ordering (same one-line call, not driven here)
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
+    pg.route("**/terminal/art.js*", lambda route: held.append(route))
+    pg.goto(BASE + "terminal/#whois-roger", wait_until="commit")
+    pg.wait_for_timeout(300)
+    pg.locator("input").focus()
+    pg.keyboard.press("Control+l")
+    pg.wait_for_timeout(1300)  # past the one-second timer: an unanswered link would print now
+    check(pg.locator("#out .b").count() == 1 and "Roger Luo" not in pg.locator("#out").inner_text(),
+          "with art.js stalled, Ctrl+L clears #whois-roger's answer instead of being followed by it")
+    for r in held: r.abort()
+    held.clear()
+    pg.context.close()
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
+    pg.route("**/terminal/art.js*", lambda route: held.append(route))
+    pg.goto(BASE + "terminal/#whois-roger", wait_until="commit")
+    pg.wait_for_timeout(300)
+    pg.locator('[data-run="help"]').first.click()
+    pg.wait_for_timeout(300)
+    blocks = pg.locator("#out .b")
+    check(blocks.count() == 3 and "Roger Luo" in blocks.nth(1).inner_text() and "help" in last(pg),
+          "with art.js stalled, clicking a command lands after #whois-roger's answer")
     for r in held: r.abort()
     pg.context.close()
     errors[seen:] = [e for e in errors[seen:] if "art.js" not in e]  # the blocked or held file itself
