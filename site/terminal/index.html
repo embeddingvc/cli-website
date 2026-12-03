@@ -44,9 +44,14 @@
     .b > .t { max-width: none; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 2ch; }
     pre { font: 15px/17px Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace; color: #b5a8d5; overflow: hidden;
       padding: 17px 0; } /* the blank rows the old one printed around its art */
-    /* whois / whatis pictures, white as before. --w is the picture's width in characters: on a narrow screen the font
-       shrinks until it fits (a monospace character is ~0.6em wide), instead of wrapping into noise. */
-    pre.art { color: #fff; font-size: min(15px, calc((100vw - 48px) / var(--w) / 0.61)); line-height: 1.133; }
+    /* whois / whatis pictures, white as before. --w is the picture's width in characters: when #out is narrower than
+       that, the font shrinks until it fits (a monospace character is ~0.6em wide), instead of wrapping into noise.
+       Measured on #out (cqw), not the window, so a desktop scrollbar can't push the last column out; browsers without
+       cqw (Safari before 16, Chrome before 105) skip that line and use the window. Not selectable: copying an answer
+       copies the text, not 20 lines of art. */
+    #out { container-type: inline-size; }
+    pre.art { color: #fff; font-size: min(15px, calc((100vw - 48px) / var(--w) / 0.61)); font-size: min(15px, calc(100cqw / var(--w) / 0.61));
+      line-height: 1.133; -webkit-user-select: none; user-select: none; }
 
     /* Three sizes of the logo, as before: the one that fits the window shows. 15px monospace is ~9px a character. */
     .l1, .l2 { display: none; }
@@ -81,7 +86,7 @@
   <noscript><p>The terminal needs JavaScript. <a href="../">Go to the web version</a>.</p></noscript>
 
   <script src="data.js?v=6"></script>
-  <script src="art.js?v=1"></script>
+  <script src="art.js?v=2" defer></script> <!-- pictures are optional: the terminal starts without waiting for them -->
   <script>
     // ---- art (static). Generated with patorjk.com/software/taag: "miniwi" for the narrow one, "ANSI Shadow" for the others.
     const LOGOS = [`
@@ -369,7 +374,14 @@
     let deep = '';
     try { deep = decodeURIComponent(location.hash.slice(1, 200)).replace(/-/g, ' ').trim().toLowerCase(); } catch (e) {}
     const [dc, ...da] = deep.split(/\s+/);
-    if (['help', 'team', 'portfolio', 'konami'].includes(deep) || [da.join(' '), da.join('')].some(arg => (ARGS[dc] || []).includes(arg))) run(deep); // "whatis-magic-school" too
+    // after art.js (deferred, so it has run by DOMContentLoaded): a #whois-roger link prints Roger's picture too.
+    // DOMContentLoaded waits for art.js, so if that file stalls, answer in text after a second rather than not at all.
+    if (['help', 'team', 'portfolio', 'konami'].includes(deep) || [da.join(' '), da.join('')].some(arg => (ARGS[dc] || []).includes(arg))) { // "whatis-magic-school" too
+      let ran = false;
+      const go = () => { if (!ran) { ran = true; run(deep); } };
+      addEventListener('DOMContentLoaded', go);
+      setTimeout(go, 1000);
+    }
     if (fine) input.focus();
   </script>
 </body>

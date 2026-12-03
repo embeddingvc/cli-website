@@ -41,6 +41,11 @@
     Cache-Control = "public, max-age=86400"
 
 [[headers]]
+  for = "/terminal/art.js"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
   for = "/wordmark.svg"
   [headers.values]
     Cache-Control = "public, max-age=86400"

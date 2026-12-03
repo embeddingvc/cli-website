@@ -7,6 +7,7 @@
 Needs Playwright: pip install playwright && playwright install
 """
 import json
+import os
 import pathlib
 import re
 import sys
@@ -14,6 +15,7 @@ from playwright.sync_api import sync_playwright
 
 COMPANIES = [c for c in json.loads((pathlib.Path(__file__).parent / "data.json").read_text())["companies"] if c["section"] != "Angel"]
 ALL, LATE = len(COMPANIES), sum(c["section"] == "Late Stage" for c in COMPANIES)
+NO_PICTURE = {"randy"}  # people with no photo or drawing yet: whois prints their text only
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
 fails = []
@@ -86,8 +88,12 @@ def desktop(browser, name):
           "after a short answer the prompt is on screen")
     cmd(pg, "whois gaurav")
     check("Gaurav Jain, Venture Fellow" in last(pg), "whois someone with no bio")
-    cmd(pg, "whois randy")
-    check("Randy" in last(pg) and pg.locator("#out .b:last-child pre.art").count() == 0, "whois someone with no picture")
+    # every fund company and every person has a picture, except people with no photo yet (adding one must not fail this)
+    missing = pg.evaluate("[...TEAM.map(p => p.key), ...COS.map(c => c.key)].filter(k => !ART[k])")
+    check(set(missing) <= NO_PICTURE, f"everyone has a picture in art.js, missing: {missing}")
+    for key in missing:
+        cmd(pg, f"whois {key}")
+        check(pg.locator("#out .b:last-child pre.art").count() == 0 and "not found" not in last(pg), f"whois {key}: text only, no picture")
     cmd(pg, "whois embedding vc")
     check("early stage venture firm" in last(pg) and pg.locator("#out .b:last-child pre.art").count() == 1, "whois embedding vc")
     cmd(pg, "whois embedding labs")
@@ -235,6 +241,8 @@ def phone(browser, name):
     check(cells(pg) == ALL * 2, "phone: tapping portfolio runs it")
     pg.locator('#out .b:last-child [data-run="whatis anthropic"]').tap()
     check("Anthropic" in last(pg), "phone: tapping a company runs whatis")
+    check(pg.evaluate("(() => { const e = document.querySelector('#out .b:last-child pre.art'); return !!e && e.scrollWidth <= e.clientWidth; })()"),
+          "phone: the company's picture fits the screen")
     no_sideways_scroll(pg, "phone")
     pg.wait_for_timeout(150)
     pg.locator("button.go").tap()
@@ -254,7 +262,41 @@ def hardened(browser, name):
         pg.goto(BASE + "terminal/" + tail)
         pg.wait_for_timeout(300)
         check("/terminal/" in pg.url and (pg.locator("#out .b").count() == 2) == runs, f"a link ending {tail[:30]} {'runs' if runs else 'is ignored'}")
+        if tail == "#whois-roger":
+            check(pg.locator("#out .b:last-child pre.art").count() == 1, "#whois-roger prints his picture")
         pg.context.close()
+
+    # the pictures are optional: with art.js failing to load, a #whois link and typed commands still answer, in text
+    seen = len(errors)
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
+    pg.route("**/terminal/art.js*", lambda route: route.abort())
+    pg.goto(BASE + "terminal/#whois-roger")
+    pg.wait_for_timeout(300)
+    check("Roger Luo" in last(pg) and pg.locator("#out pre.art").count() == 0, "without art.js, #whois-roger still answers")
+    cmd(pg, "whatis groq")
+    check("Groq" in last(pg), "without art.js, whatis still answers")
+    pg.context.close()
+    errors[seen:] = [e for e in errors[seen:] if "art.js" not in e and "Failed to load resource" not in e]  # the blocked file itself
+
+    # and a stalled art.js (a request that never answers) does not hold the terminal up: it starts and answers in text
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
+    pg.route("**/terminal/art.js*", lambda route: None)  # never answered
+    pg.goto(BASE + "terminal/", wait_until="commit")
+    pg.wait_for_timeout(1500)
+    started = pg.locator("#out .b").count() == 1
+    check(started, "with art.js stalled, the terminal still starts")
+    if started:
+        cmd(pg, "whatis groq")
+        check("Groq" in last(pg), "with art.js stalled, whatis still answers")
+    pg.unroute_all(behavior="ignoreErrors")  # the request left hanging, so closing doesn't print a traceback
+    pg.context.close()
+    pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})  # a fresh page: a new hash alone wouldn't reload
+    pg.route("**/terminal/art.js*", lambda route: None)
+    pg.goto(BASE + "terminal/#whois-roger", wait_until="commit")
+    pg.wait_for_timeout(2000)
+    check("Roger Luo" in last(pg), "with art.js stalled, #whois-roger still answers")
+    pg.unroute_all(behavior="ignoreErrors")
+    pg.context.close()
 
     pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
     pg.goto(BASE + "terminal/")
@@ -303,7 +345,10 @@ def hardened(browser, name):
 
 
 with sync_playwright() as p:
-    for name in ["chromium", "webkit", "firefox"]:
+    # CHECK_BROWSERS=chromium,webkit runs a subset, e.g. where Firefox can't start headless; all three by default
+    names = [b.strip() for b in os.environ.get("CHECK_BROWSERS", "chromium,webkit,firefox").split(",") if b.strip()]
+    assert names and set(names) <= {"chromium", "webkit", "firefox"}, f"CHECK_BROWSERS: {names}"
+    for name in names:
         print(name)
         browser = getattr(p, name).launch()
         desktop(browser, name)

@@ -48,6 +48,7 @@ for c in d["companies"]:
     jobs.append((key, source(key, c["logo"] and ROOT / "content" / c["logo"]), LOGO, False))
 jobs.append(("embedding", source("embedding-square", None), FACE, False))  # whois embedding vc
 
+assert len({k for k, *_ in jobs}) == len(jobs), "a person and a company share a key: art.js keeps one picture per key"
 missing = [k for k, img, *_ in jobs if not img]
 jobs = [j for j in jobs if j[1]]
 data_url = lambda f: f"data:{mimetypes.guess_type(f.name)[0] or 'image/webp'};base64,{base64.b64encode(f.read_bytes()).decode()}"
@@ -56,13 +57,26 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch()
     page = browser.new_page()
     page.add_script_tag(path=str(ROOT / "content" / "vendor" / "aalib.js"))
-    art = page.evaluate("""jobs => Promise.all(jobs.map(([key, url, [width, height], inverse]) => new Promise((done, fail) => {
-        let aa = aalib.read.image.fromURL(url).map(aalib.aa({ width, height }));
+    art = page.evaluate("""jobs => {
+        // aalib ignores transparency: a logo drawn only in its alpha channel (Genesis AI) came out as a solid block.
+        // Put each picture on white first, the background the old terminal's pictures were made against.
+        const flat = url => new Promise((ok, no) => {
+            const img = new Image();
+            img.onload = () => {
+                const c = Object.assign(document.createElement('canvas'), { width: img.naturalWidth, height: img.naturalHeight }), g = c.getContext('2d');
+                g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
+                ok(c.toDataURL('image/png'));
+            };
+            img.onerror = no;
+            img.src = url;
+        });
+        return Promise.all(jobs.map(([key, url, [width, height], inverse]) => flat(url).then(flatUrl => new Promise((done, fail) => {
+        let aa = aalib.read.image.fromURL(flatUrl).map(aalib.aa({ width, height }));
         if (inverse) aa = aa.map(aalib.filter.inverse());
         // charset as the old site wrote it: the array joined into a string, so the commas are characters too
         aa.map(aalib.render.html({ el: document.createElement('pre'), charset: aalib.charset.SIMPLE_CHARSET + ' ' }))
-          .subscribe(el => done([key, el.textContent.replace(/[ \t]+$/gm, '')]), fail);
-    }))).then(Object.fromEntries)""", [[k, data_url(img), size, inv] for k, img, size, inv in jobs])
+          .subscribe(el => done([key, el.textContent.replace(/[ \\t]+$/gm, '')]), fail);
+    })))).then(Object.fromEntries); }""", [[k, data_url(img), size, inv] for k, img, size, inv in jobs])
     browser.close()
 
 out = ROOT / "site" / "terminal" / "art.js"
