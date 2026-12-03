@@ -1,0 +1,58 @@
+/* Shared by every page of draft 1: the color, base type, header, footer, motion.
+   Pages link this file as site.css?v=N and site.js?v=N. Bump N in every page (and content/build-team.py)
+   when either file changes, or a browser can keep the old copy: a new footer showed up unstyled that way. */
+:root { --bg: #543d71; --ink: #f1eadf; } /* plum, the purple in the firm's logo. Picked 2026-11-12; the other 15 candidates are listed in DRAFTS.md */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root { --m: 48px; --rule: color-mix(in srgb, var(--ink) 18%, transparent); }
+body {
+  padding: var(--m);
+  background: var(--bg);
+  color: var(--ink);
+  /* Literata, picked 2026-11-13 from 14 candidates (list in DRAFTS.md). Each page loads it with a <link>.
+     font-size-adjust sets it a touch smaller than its natural size, the size it was picked at, and keeps Georgia the same size while it loads. */
+  font: 400 17px/1.5 "Literata", Georgia, serif; font-size-adjust: .48;
+  min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; /* footer sits at the bottom on short pages */
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+p, blockquote { text-wrap: pretty; }
+::selection { background: var(--ink); color: var(--bg); }
+:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
+a { color: inherit; text-decoration: underline transparent; text-underline-offset: 3px; transition: text-decoration-color .25s ease; }
+a:hover, a:focus-visible { text-decoration-color: currentColor; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Inner-page header: small wordmark home link, nav */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.home { display: block; width: clamp(140px, 13.2vw, 198px); aspect-ratio: 648 / 85; background: var(--ink); /* letters only: their thin shadow lines blur at this size */
+  -webkit-mask: url(wordmark-small.svg) 0 0 / 100% 100% no-repeat; mask: url(wordmark-small.svg) 0 0 / 100% 100% no-repeat; }
+.top-r { display: flex; align-items: center; gap: 40px; }
+.nav { display: flex; gap: 28px; }
+.nav a[aria-current] { text-decoration-color: currentColor; } /* no dimmed text anywhere: on plum it turns grey */
+
+/* Inner-page footer: one quiet line, like Benchmark / USV */
+.foot { margin-top: auto; padding-top: 120px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; font-size: 14px; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+
+/* Motion. All of it is skipped when someone's system asks for reduced motion. Kept quiet on purpose: wipes, sweeps,
+   long staggers and things performing as a page opens were tried and read as "AI slop".
+   1. Pages cross-fade into each other and the header holds still (Chrome and Safari; Firefox just loads the page).
+   2. Nothing animates when a page opens. Further down, things fade up once as they scroll into view, all the same way.
+      site.js tags them .rv, then adds .seen. --i gives a row that arrives together a slight one-after-another. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; }
+  .top { view-transition-name: top; }
+
+  .rv:not(.seen) { opacity: 0; }
+  @keyframes rise { from { opacity: 0; translate: 0 10px; } }
+  .rv.seen { animation: rise .5s calc(var(--i, 0) * 40ms) ease-out backwards; }
+}
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+
+@media (max-width: 640px) {
+  :root { --m: 20px; }
+  .foot { padding-top: 72px; }
+  .top { flex-wrap: wrap; }
+  .top-r { gap: 20px; flex-wrap: wrap; }
+}

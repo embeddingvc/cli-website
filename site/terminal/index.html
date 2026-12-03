@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Embedding VC terminal</title>
+  <meta name="description" content="The Embedding VC terminal. Type help to get started, or exit for the web version.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Embedding VC">
+  <meta property="og:title" content="Embedding VC">
+  <meta property="og:description" content="Early-stage venture capital for AI, based in Palo Alto.">
+  <meta property="og:url" content="https://embedding.vc/terminal/">
+  <link rel="canonical" href="https://embedding.vc/terminal/">
+  <meta property="og:image" content="https://embedding.vc/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="apple-touch-icon" href="../favicon.png">
+  <link rel="icon" href="../favicon.png">
+  <style>
+    /* The firm's terminal, rebuilt as ordinary text on the page. The old one (embedding.vc) drew to a canvas with
+       xterm.js and turned ~45 images into ASCII on every load and resize, which is where the lag came from.
+       Here the output is real text, links and buttons, and the prompt is a real <input>, so wrapping, scrolling,
+       selecting and the phone keyboard are the browser's own.
+       Look copied from the old one: black, Courier, xterm's default (Tango) colors, logo in the Labs lavender. */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { background: #000; color: #fff; color-scheme: dark; -webkit-text-size-adjust: 100%; }
+    body { min-height: 100vh; min-height: 100dvh; padding: 24px; font: 15px/17px courier-new, courier, monospace; cursor: text; }
+    ::selection { background: #fff; color: #000; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    a { color: #729fcf; font-weight: bold; text-decoration: none; }
+    button { font: inherit; font-weight: bold; color: #ad7fa8; background: none; border: 0; border-radius: 0; cursor: pointer; }
+    :is(a, button):is(:hover, :focus-visible) { text-decoration: underline; outline: none; }
+    /* The two ways out to the web, both in the welcome text: "here" (exit) and "portfolio" (straight to the portfolio page,
+       for showing someone the companies in one click). Filled blocks, the only things on the page that look like buttons.
+       Nothing is pinned to the top of the window any more: a strip up there broke the terminal feeling. */
+    .go { padding: 0 1ch; background: #b5a8d5; color: #000; }
+    .go:is(:hover, :focus-visible) { background: #fff; text-decoration: none; }
+
+    /* .b = one command: the line that was typed, then what it printed. A blank line follows, as in the old one. */
+    .b { margin-bottom: 17px; scroll-margin-top: 17px; } /* new output lands one blank line from the top, nothing cut off above it */
+    .b > div { max-width: 76ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+    /* two-column lists (help, team, portfolio) */
+    .b > .t { max-width: none; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 2ch; }
+    pre { font: 15px/17px Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace; color: #b5a8d5; overflow: hidden;
+      padding: 17px 0; } /* the blank rows the old one printed around its art */
+
+    /* Three sizes of the logo, as before: the one that fits the window shows. 15px monospace is ~9px a character. */
+    .l1, .l2 { display: none; }
+    @media (min-width: 760px)  { .l0 { display: none; } .l1 { display: block; } }
+    @media (min-width: 1090px) { .l1 { display: none; } .l2 { display: block; } }
+
+    form { display: flex; gap: 1ch; }
+    input { flex: 1; min-width: 0; font: inherit; color: inherit; background: none; border: 0; border-radius: 0; outline: 0;
+      caret-color: #fff; caret-shape: block; }
+    .u { color: #fce94f; } .w { color: #729fcf; } .d { color: #8ae234; }
+
+    @media (max-width: 760px) {
+      body { padding: 16px 12px 12px; }
+      .b > .t { grid-template-columns: minmax(0, 1fr); }
+      .t > :nth-child(even):not(:last-child) { margin-bottom: 1em; }
+    }
+    @media (max-width: 540px) { .long { display: none; } } /* short prompt: just the $ */
+    /* 16px or iOS zooms the page when the prompt gets focus */
+    @media (pointer: coarse) { body { font-size: 16px; line-height: 19px; } .b { margin-bottom: 19px; scroll-margin-top: 19px; } }
+    /* leaving cross-fades into the web version, which opts in from site.css */
+    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+  </style>
+  <script src="../analytics.js?v=3"></script>
+</head>
+<body>
+  <h1 class="sr">Embedding VC terminal</h1>
+  <div id="out" aria-live="polite"></div>
+  <form autocomplete="off">
+    <span class="ps"></span>
+    <input aria-label="Command" maxlength="200" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+  </form>
+  <noscript><p>The terminal needs JavaScript. <a href="../">Go to the web version</a>.</p></noscript>
+
+  <script src="data.js?v=5"></script>
+  <script>
+    // ---- art (static). Generated with patorjk.com/software/taag: "miniwi" for the narrow one, "ANSI Shadow" for the others.
+    const LOGOS = [`
+▄▖   ▌    ▌ ▌▘      ▖▖▄▖
+▙▖▛▛▌▛▌█▌▛▌▛▌▌▛▌▛▌  ▌▌▌
+▙▖▌▌▌▙▌▙▖▙▌▙▌▌▌▌▙▌  ▚▘▙▖
+                ▄▌
+`, `
+███████╗███╗   ███╗██████╗ ███████╗██████╗ ██████╗ ██╗███╗   ██╗ ██████╗
+██╔════╝████╗ ████║██╔══██╗██╔════╝██╔══██╗██╔══██╗██║████╗  ██║██╔════╝
+█████╗  ██╔████╔██║██████╔╝█████╗  ██║  ██║██║  ██║██║██╔██╗ ██║██║  ███╗
+██╔══╝  ██║╚██╔╝██║██╔══██╗██╔══╝  ██║  ██║██║  ██║██║██║╚██╗██║██║   ██║
+███████╗██║ ╚═╝ ██║██████╔╝███████╗██████╔╝██████╔╝██║██║ ╚████║╚██████╔╝
+╚══════╝╚═╝     ╚═╝╚═════╝ ╚══════╝╚═════╝ ╚═════╝ ╚═╝╚═╝  ╚═══╝ ╚═════╝
+
+██╗   ██╗ ██████╗       ██╗       ██╗      █████╗ ██████╗ ███████╗
+██║   ██║██╔════╝       ██║       ██║     ██╔══██╗██╔══██╗██╔════╝
+██║   ██║██║         ████████╗    ██║     ███████║██████╔╝███████╗
+╚██╗ ██╔╝██║         ██╔═██╔═╝    ██║     ██╔══██║██╔══██╗╚════██║
+ ╚████╔╝ ╚██████╗    ██████║      ███████╗██║  ██║██████╔╝███████║
+  ╚═══╝   ╚═════╝    ╚═════╝      ╚══════╝╚═╝  ╚═╝╚═════╝ ╚══════╝
+`, `
+███████╗███╗   ███╗██████╗ ███████╗██████╗ ██████╗ ██╗███╗   ██╗ ██████╗
+██╔════╝████╗ ████║██╔══██╗██╔════╝██╔══██╗██╔══██╗██║████╗  ██║██╔════╝
+█████╗  ██╔████╔██║██████╔╝█████╗  ██║  ██║██║  ██║██║██╔██╗ ██║██║  ███╗
+██╔══╝  ██║╚██╔╝██║██╔══██╗██╔══╝  ██║  ██║██║  ██║██║██║╚██╗██║██║   ██║
+███████╗██║ ╚═╝ ██║██████╔╝███████╗██████╔╝██████╔╝██║██║ ╚████║╚██████╔╝
+╚══════╝╚═╝     ╚═╝╚═════╝ ╚══════╝╚═════╝ ╚═════╝ ╚═╝╚═╝  ╚═══╝ ╚═════╝
+
+██╗███████╗     █████╗ ██╗     ██╗         ██╗   ██╗ ██████╗ ██╗   ██╗    ███╗   ██╗███████╗███████╗██████╗
+██║██╔════╝    ██╔══██╗██║     ██║         ╚██╗ ██╔╝██╔═══██╗██║   ██║    ████╗  ██║██╔════╝██╔════╝██╔══██╗
+██║███████╗    ███████║██║     ██║          ╚████╔╝ ██║   ██║██║   ██║    ██╔██╗ ██║█████╗  █████╗  ██║  ██║
+██║╚════██║    ██╔══██║██║     ██║           ╚██╔╝  ██║   ██║██║   ██║    ██║╚██╗██║██╔══╝  ██╔══╝  ██║  ██║
+██║███████║    ██║  ██║███████╗███████╗       ██║   ╚██████╔╝╚██████╔╝    ██║ ╚████║███████╗███████╗██████╔╝
+╚═╝╚══════╝    ╚═╝  ╚═╝╚══════╝╚══════╝       ╚═╝    ╚═════╝  ╚═════╝     ╚═╝  ╚═══╝╚══════╝╚══════╝╚═════╝
+`];
+    const LABS = `
+    ╔══════════════════════════════════════╗
+    ║            ·   *   ·                 ║
+    ║          *   ·   *                   ║
+    ║    ⚒  EMBEDDING LABS                 ║
+    ║    ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                 ║
+    ║    forge teams. ship companies.      ║
+    ║                                      ║
+    ╚══════════════════════════════════════╝
+`;
+
+    // ---- printing
+    const out = document.getElementById('out'), form = document.forms[0], input = form.elements[0], ps = form.firstElementChild;
+    const fine = matchMedia('(pointer: fine)').matches; // a mouse: keep the prompt focused. A phone: don't pop the keyboard up.
+    const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+    // Everything printed goes through here: escaped first, then web and email addresses become links, and
+    // [[cmd]] or [[cmd|label]] becomes a button that runs cmd, so nothing has to be typed on a phone.
+    const fmt = s => esc(s).replace(/(https?:\/\/[^\s<>]*[^\s<>.,)])|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
+      (m, url, mail, cmd, label) => url ? `<a href="${url}" target="_blank" rel="noopener">${url}</a>`
+        : mail ? `<a href="mailto:${mail}">${mail}</a>`
+        : `<button type="button" data-run="${cmd}"${label ? ' class="go"' : ''}>${label || cmd}</button>`);
+    let cur; // the block the running command prints into
+    const block = () => { cur = out.appendChild(document.createElement('div')); cur.className = 'b'; };
+    const add = html => cur.insertAdjacentHTML('beforeend', html);
+    const print = (s = '') => add(`<div>${fmt(s) || '<br>'}</div>`);
+    const rows = list => add(`<div class="t">${list.map(([a, b]) => `<span>${fmt(a)}</span><span>${fmt(b || '')}</span>`).join('')}</div>`);
+    const echo = typed => { block(); add(`<div><span class="ps">${ps.innerHTML}</span> ${esc(typed)}</div>`); };
+
+    // ---- state
+    let cwd = '~', killed = false, hi = 0;
+    const hist = [];
+    const DIRS = { '~': ['id_rsa'], '/': ['bin', 'home'], '/bin': ['zsh'], '/home': [...TEAM.map(p => p.key), 'guest', 'root'].sort() };
+    const UP = { '~': '/home', '/home': '/', '/bin': '/', '/': '/' };
+    const prompt = () => { ps.innerHTML = `<span class="long"><b class="u">guest</b>:embedding-node <b class="w">${cwd}</b> </span><b class="d">$</b>`; };
+    const open = url => { print(`Opening ${url}`); window.open(url, '_blank', 'noopener'); };
+    const leave = () => { try { sessionStorage.web = 1; } catch (e) {} location.href = '../' + location.search; }; // the home page sends first-time visitors here unless this is set
+
+    function banner() {
+      block();
+      add(LOGOS.map((art, i) => `<pre class="l${i}" aria-hidden="true">${art}</pre>`).join(''));
+      print(`Welcome to the Embedding VC terminal. ${FIRM.welcome}`);
+      print();
+      print('Type [[help]] to get started, or click [[exit|here]] to exit to the web version.');
+      add('<div>Or go straight to the <a class="go" href="../portfolio/">portfolio</a>.</div>'); // a real link, so it also opens in a new tab
+    }
+
+    // ---- commands. A string is printed as is; a function gets the arguments and may return a string to print.
+    const HELP = [
+      ['[[help]]', 'list all commands'],
+      ['[[team]]', 'list all team members'],
+      ['[[portfolio]] [all|early|late]', 'list portfolio companies at different stages'],
+      ['[[whois embedding vc]]', 'learn about embedding vc'],
+      ['[[whois embedding labs]]', 'learn about embedding labs'],
+      ['[[whois]] [investor]', 'learn about an investor'],
+      ['[[whatis]] [company]', 'learn about a portfolio company'],
+      ['[[linkedin]]', 'linkedin link'],
+      ['[[substack]]', 'substack account'],
+      ['[[newsletter]]', 'beehiiv newsletter'],
+      ['[[exit]]', 'exit the terminal for web version of the site'],
+      ['[[other]]', 'try your fav commands (e.g. [[ls]], [[ping]])'],
+    ];
+    const C = {
+      __proto__: null, // so typing "constructor" or "toString" is just an unknown command
+      help() { rows(HELP); },
+      team() {
+        print('Learn more about a team member - usage: [[whois]] name');
+        print();
+        rows(TEAM.map(p => [`[[whois ${p.key}]]`, `${p.name}, ${p.title}`]));
+      },
+      whois(a) {
+        const q = a.join(' ').toLowerCase(), p = TEAM.find(p => p.key === q || p.name.toLowerCase() === q); // "roger" or "roger luo"
+        if (q.includes('labs')) { add(`<pre>${LABS}</pre>`); print(FIRM.labs); print(); print(FIRM.fir); }
+        else if (['embedding', 'vc', 'embedding vc'].includes(q)) { print(FIRM.about); print(); print('Try [[team]] to learn more about our team.'); }
+        else if (p) { print(`${p.name}, ${p.title}`); print(p.url); if (p.bio) { print(); print(p.bio); } }
+        else {
+          print(q ? `User ${q} not found. Try:` : '[[whois]]: Learn about the firm, or an investor - usage:');
+          print();
+          print(['embedding vc', 'embedding labs', ...TEAM.map(p => p.key)].map(k => `[[whois ${k}]]`).join('\n'));
+        }
+      },
+      portfolio([stage = 'all']) {
+        print('Learn more about a portfolio company - usage: [[whatis]] name');
+        print();
+        rows(COS.filter(c => stage === 'early' ? !c.late : stage === 'late' ? c.late : true).map(c => [`[[whatis ${c.key}]]`, c.url]));
+      },
+      whatis(a) {
+        const squash = s => s.toLowerCase().replace(/[^a-z0-9]/g, ''); // "Magic School", "magic school" and "magicschool" are one company
+        const said = a.join(' '), q = squash(said), first = squash(a[0] || '');
+        const c = COS.find(c => c.key === q) || COS.find(c => q && c.key.startsWith(q)) || COS.find(c => first && c.key.startsWith(first));
+        if (!said) return C.portfolio([]);
+        if (!c) return `Portfolio company ${said} not found. Should we talk to them? Email us: ${FIRM.investors}`;
+        rows([[c.name, c.url]]);
+        for (const [label, v] of [['', c.desc], ['Company Status: ', c.status], ['Latest News: ', c.news], ['OSS Github: ', c.git]]) {
+          if (v) { print(); print(label + v); }
+        }
+      },
+      linkedin() { open(FIRM.linkedin); },
+      substack() { open(FIRM.substack); },
+      newsletter() { open(FIRM.newsletter); },
+      exit: leave,
+      clear() { out.textContent = ''; banner(); },
+
+      // the "other" commands
+      other: "Yeah, I didn't literally mean [[other]]. I mean try some Linux commands",
+      echo: a => a.join(' '),
+      say: a => `(Robot voice): ${a.join(' ')}`,
+      whoami: 'guest',
+      pwd: () => cwd === '~' ? '/home/guest' : cwd,
+      ls: ([flag = '']) => [...(cwd === '~' && /^-\w*a/.test(flag) ? ['.secrets'] : []), ...DIRS[cwd]].join('   '),
+      cd([d = '~']) {
+        d = d.replace(/(.)\/$/, '$1'); // "home/" is "home"
+        if (d === '..') d = UP[cwd];
+        else if (/^(\.\.\/)+\.\.$/.test(d)) d = '/';
+        else if (d === '.') d = cwd;
+        else if (cwd === '/' && DIRS['/' + d]) d = '/' + d;
+        else if ((cwd === '/home' && d === 'guest') || d === '/home/guest') d = '~';
+        if (Object.hasOwn(DIRS, d)) { cwd = d; prompt(); }
+        else return cwd === '/home' && DIRS['/home'].includes(d) ? 'You do not have permission to access this directory' : `No such directory: ${d}`;
+      },
+      cat([f]) {
+        if (cwd === '~' && f === '.secrets') return SECRETS;
+        if (!DIRS[cwd].includes(f) || cwd !== '~') return `No such file: ${f || ''}`;
+        print('Nice try!');
+        open('https://www.reddit.com/r/ChatGPT/comments/1i3qnuy/match_made_in_heaven/#lightbox'); // the old site's joke, kept
+      },
+      open: a => a.join(' ') === 'the pod bay doors' ? "I'm sorry Dave, I'm afraid I can't do that." : C.cat(a),
+      mv: ([f]) => DIRS[cwd].includes(f) ? `You do not have permission to move file ${f}` : `[[mv]]: ${f || ''}: No such file or directory`,
+      cp: ([f]) => DIRS[cwd].includes(f) ? `You do not have permission to copy file ${f}` : `[[cp]]: ${f || ''}: No such file or directory`,
+      history: () => hist.map((h, i) => `${1000 + i}  ${h}`).join('\n'),
+      ps: () => ['PID TTY       TIME CMD', '424 ttys00 0:00.33 -zsh', '158 ttys01 0:09.70 /bin/npm start', '767 ttys02 0:00.02 /bin/sh',
+        ...(killed ? [] : ['337 ttys03 0:13.37 /bin/cgminer -o pwn.d'])].join('\n'),
+      kill: a => a.at(-1) === '337' ? (killed = true, 'Embedding VC GPT-10 model training disabled.') : "You can't kill me!",
+      uname: ([flag]) => flag === '-a' ? 'EmbeddingNode embedding-node 0.0.1 EmbeddingNode Kernel Version 0.0.1 embed:xnu-31415.926.5~3/RELEASE_X86_64 x86_64'
+        : flag === '-mrs' ? 'EmbeddingNode 0.0.1 x86_64' : 'EmbeddingNode',
+      curl: ([url = '']) => `Cross-Origin Request Blocked: The Same Origin Policy disallows reading the remote resource ${url}. Use a real terminal.`,
+      scp: ([url = '']) => `████████████ Request Blocked: The ███████████ Policy disallows reading the ██████ resource ${url}.`,
+      sudo: a => a.join(' ') === 'make me a sandwich' ? 'Okay.' : 'guest is not in the sudoers file. This incident will be reported',
+      su: 'su: Sorry',
+      gzip: 'What are you going to do with a zip file on a fake terminal, seriously?',
+      free: "Honestly, our memory isn't what it used to be.",
+      emacs: '[[emacs]] not installed. try: [[vi]]',
+      vim: '[[vim]] not installed. try: [[emacs]]',
+      vi: '[[vi]] not installed. try: [[emacs]]',
+      pico: '[[pico]] not installed. try: [[vi]] or [[emacs]]',
+      nano: '[[nano]] not installed. try: [[vi]] or [[emacs]]',
+      rm: "I'm sorry, I'm afraid I can't do that.",
+      mkdir: "Come on, don't mess with our immaculate file system.",
+      alias: 'Just call me HAL.',
+      df: 'Nice try. Just get a Dropbox.',
+      chown: 'You do not have permission to [[chown]]',
+      touch: "You can't [[touch]] this",
+      passwd: "Wow. Maybe don't enter your password into a sketchy web-based term.command prompt?",
+      ping: 'pong',
+      zed: 'Coming soon! ;)',
+
+      // Easter eggs added for draft 1 (everything above came over from the old site). None is in help:
+      // "ls -a" in the home folder shows .secrets, "cat .secrets" lists them, and the web pages' Konami code lands on "konami".
+      embed(a) {
+        const text = a.join(' ');
+        if (!text) return '[[embed]]: turn words into a vector - usage: [[embed hello world]]';
+        let h = 2166136261; // a hash of the words, so the same words always get the same numbers
+        for (const ch of text) h = Math.imul(h ^ ch.codePointAt(), 16777619) >>> 0;
+        const next = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return (h / 2147483648 - 1).toFixed(4); };
+        return `[${Array.from({ length: 6 }, next).join(', ')}, ... 1530 more]\n\n1536 dimensions, 0 GPUs. Embedding is all you need.`;
+      },
+      attention: 'Attention is all you need. Embedding is all you need too: see the logo.',
+      pitch: `Building something in AI? Tell us about it: ${FIRM.investors}`,
+      hello: 'Hello. Building something in AI? Try [[pitch]].',
+      gpt: 'This terminal runs on if statements. The companies in [[portfolio]] run on the real thing.',
+      fortune: () => FORTUNES[Math.floor(Math.random() * FORTUNES.length)],
+      make: a => a.join(' ') === 'me a sandwich' ? 'What? Make it yourself.' : 'make: *** No targets specified and no makefile found.  Stop.',
+      coffee: "418 I'm a teapot.",
+      date: () => new Date().toString(),
+      konami: 'Cheat code accepted. Now try [[ls -a]].',
+      ':q': 'You are not in vim. You can stop panicking.',
+    };
+    const FORTUNES = ['The best time to embed was 2013. The second best time is now.', 'A working demo beats a perfect deck.',
+      'Your model is only as good as your evals.', 'Talk to users. Then talk to more users.', 'It works on my GPU.'];
+    const SECRETS = 'You found it. This terminal also understands:\n\n' + ['embed hello world', 'attention', 'fortune', 'pitch', 'gpt', 'coffee',
+      'sudo make me a sandwich', ':q', 'date'].map(c => `[[${c}]]`).join('   ') + '\n\nOn the web version, try: up up down down left right left right b a';
+    for (const [alias, cmd] of Object.entries({ quit: 'exit', stop: 'exit', logout: 'exit', hi: 'hello', hey: 'hello', claude: 'gpt', chatgpt: 'gpt', llm: 'gpt',
+      ':wq': ':q', ':q!': ':q', ':x': ':q', tea: 'coffee', zsh: 'clear', top: 'ps', killall: 'kill', fdisk: 'rm',
+      tail: 'cat', less: 'cat', head: 'cat', more: 'cat', ftp: 'curl', ssh: 'curl', sftp: 'curl' })) C[alias] = C[cmd];
+    // ponytail: left out of the port: ASCII portraits and logos (the lag), the root user and README.md, grep/find/finger/groups,
+    // man/ge/privacy (already broken on the old site), and eval, which ran whatever a link's #hash told it to.
+
+    function run(line) {
+      line = line.trim().slice(0, 200); // the prompt stops at 200 characters; anything longer did not come from typing
+      echo(line);
+      if (line) {
+        if (hist.push(line) > 200) hist.shift();
+        hi = hist.length;
+        const [cmd, ...args] = line.split(/\s+/);
+        const c = C[cmd.toLowerCase()];
+        const said = typeof c === 'function' ? c(args) : c ?? `Command not found: ${cmd}. Try [[help]] to get started.`;
+        if (typeof said === 'string') print(said);
+      }
+      // A long list starts at the top of the screen; a short one leaves the prompt at the bottom. Next frame, not now:
+      // Firefox scrolls back down to the prompt after Enter, and would undo it.
+      while (out.children.length > 300) out.children[1].remove(); // a very long session stays light; the welcome block at the top is kept
+      const b = cur;
+      requestAnimationFrame(() => b.scrollIntoView());
+    }
+
+    // Tab: finish the command, or the name after whois / whatis / portfolio. Several matches: list them.
+    const ARGS = { __proto__: null, whois: ['embedding vc', 'embedding labs', ...TEAM.map(p => p.key)], whatis: COS.map(c => c.key), portfolio: ['all', 'early', 'late'] };
+    function complete() {
+      const v = input.value, i = v.indexOf(' '), head = v.slice(0, i + 1), word = v.slice(i + 1); // i is -1 while still on the command
+      const hits = (i < 0 ? Object.keys(C) : ARGS[head.trim()] || []).filter(x => x.startsWith(word)).sort();
+      if (hits.length === 1) input.value = head + hits[0] + (i < 0 ? ' ' : '');
+      else if (hits.length > 1) { echo(v); print(hits.join('   ')); cur.scrollIntoView(); }
+    }
+
+    // ---- input
+    form.onsubmit = e => { e.preventDefault(); const v = input.value; input.value = ''; run(v); };
+    document.onclick = e => {
+      const b = e.target.closest('[data-run]');
+      if (b) { run(b.dataset.run); if (fine) input.focus({ preventScroll: true }); }
+      else if (!e.target.closest('a') && getSelection().isCollapsed) input.focus(); // click anywhere to type, unless text is being selected
+    };
+    document.onkeydown = e => {
+      if (e.target !== input) { // typing with the focus somewhere else still lands in the prompt
+        if (e.key?.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) input.focus();
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        hi = Math.max(0, Math.min(hist.length, hi + (e.key === 'ArrowUp' ? -1 : 1)));
+        input.value = hist[hi] || '';
+      } else if (e.key === 'Tab' && input.value) {
+        e.preventDefault();
+        complete();
+      } else if (e.ctrlKey && e.key === 'l') {
+        e.preventDefault();
+        C.clear();
+        scrollTo(0, 0);
+      } else if (e.ctrlKey && e.key === 'c' && input.selectionStart === input.selectionEnd) {
+        echo(input.value + '^C');
+        input.value = '';
+      }
+    };
+
+    // ---- start. /terminal/#whois-roger runs "whois roger", like the old site's links. Only a lookup of something this page
+    // already knows (a person, a company, a list) runs from a link. Anything else in the address is ignored, so a link
+    // cannot make the firm's page print the sender's words, open mail, or freeze on a huge line.
+    prompt();
+    banner();
+    let deep = '';
+    try { deep = decodeURIComponent(location.hash.slice(1, 200)).replace(/-/g, ' ').trim().toLowerCase(); } catch (e) {}
+    const [dc, ...da] = deep.split(/\s+/);
+    if (['help', 'team', 'portfolio', 'konami'].includes(deep) || [da.join(' '), da.join('')].some(arg => (ARGS[dc] || []).includes(arg))) run(deep); // "whatis-magic-school" too
+    if (fine) input.focus();
+  </script>
+</body>
+</html>
