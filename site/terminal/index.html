@@ -86,7 +86,7 @@
   </form>
   <noscript><p>The terminal needs JavaScript. <a href="../">Go to the web version</a>.</p></noscript>
 
-  <script src="data.js?v=6"></script>
+  <script src="data.js?v=7"></script>
   <script src="art.js?v=3" defer></script> <!-- pictures are optional: the terminal starts without waiting for them -->
   <script>
     // ---- art (static). Generated with patorjk.com/software/taag: "miniwi" for the narrow one, "ANSI Shadow" for the others.
@@ -200,7 +200,7 @@
         const q = a.join(' ').toLowerCase(), p = TEAM.find(p => p.key === q || p.name.toLowerCase() === q); // "roger" or "roger luo"
         if (q.includes('labs')) { add(`<pre>${LABS}</pre>`); print(FIRM.labs); print(); print(FIRM.fir); }
         else if (['embedding', 'vc', 'embedding vc'].includes(q)) { art('embedding'); print(FIRM.about); print(); print('Try [[team]] to learn more about our team.'); }
-        else if (p) { art(p.key); print(`${p.name}, ${p.title}`); print(p.url); if (p.bio) { print(); print(p.bio); } }
+        else if (p) { art(p.key); print(`${p.name}, ${p.title}`); if (p.url) print(p.url); if (p.bio) { print(); print(p.bio); } }
         else {
           print(q ? `User ${q} not found. Try:` : '[[whois]]: Learn about the firm, or an investor - usage:');
           print();
