@@ -172,6 +172,14 @@
       "school": "Stanford"
     },
     {
+      "name": "Aarav Kumar",
+      "title": "Scout",
+      "group": "Scouts",
+      "bio": null,
+      "linkedin": null,
+      "school": "Cornell"
+    },
+    {
       "name": "Amelia Khor",
       "title": "Scout",
       "group": "Scouts",
@@ -179,6 +187,30 @@
       "linkedin": "https://www.linkedin.com/in/ameliakhor/",
       "photo": "assets/team/amelia-khor.png",
       "school": "UC Berkeley"
+    },
+    {
+      "name": "Brenton Rego",
+      "title": "Scout",
+      "group": "Scouts",
+      "bio": null,
+      "linkedin": null,
+      "school": "NYU"
+    },
+    {
+      "name": "Jihan Kapur",
+      "title": "Scout",
+      "group": "Scouts",
+      "bio": null,
+      "linkedin": null,
+      "school": "UT Austin"
+    },
+    {
+      "name": "Krishna Naresh",
+      "title": "Scout",
+      "group": "Scouts",
+      "bio": null,
+      "linkedin": null,
+      "school": "UT Austin"
     },
     {
       "name": "Laurie Wang",
@@ -206,6 +238,14 @@
       "linkedin": "https://www.linkedin.com/in/siamhossain1/",
       "photo": "assets/team/siam-hossain.png",
       "school": "Princeton"
+    },
+    {
+      "name": "Sonnet Xu",
+      "title": "Scout",
+      "group": "Scouts",
+      "bio": null,
+      "linkedin": null,
+      "school": "Stanford"
     },
     {
       "name": "Yosief Abraham",

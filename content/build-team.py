@@ -155,6 +155,8 @@ def slug(name):
 
 
 def link(p):
+    if not p.get("linkedin"):  # newer scouts: name and school until someone sends their LinkedIn
+        return ""
     label = "LinkedIn" if "linkedin.com" in p["linkedin"] else "Profile"
     return f'<a class="in" href="{esc(p["linkedin"])}" target="_blank" rel="noopener">{label}</a>'
 

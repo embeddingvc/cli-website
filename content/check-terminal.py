@@ -15,7 +15,8 @@ from playwright.sync_api import sync_playwright
 
 COMPANIES = [c for c in json.loads((pathlib.Path(__file__).parent / "data.json").read_text())["companies"] if c["section"] != "Angel"]
 ALL, LATE = len(COMPANIES), sum(c["section"] == "Late Stage" for c in COMPANIES)
-NO_PICTURE = {"randy"}  # people with no photo or drawing yet: whois prints their text only
+PEOPLE = sum(p["group"] != "Advisors" for p in json.loads((pathlib.Path(__file__).parent / "data.json").read_text())["team"])
+NO_PICTURE = {"randy", "aarav", "brenton", "jihan", "krishna", "sonnet"}  # people with no photo or drawing yet: whois prints their text only
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
 fails = []
@@ -72,7 +73,7 @@ def desktop(browser, name):
     check(last(pg).split("\n")[0].endswith("$ help"), f"fast typing echoes 'help', got {last(pg).splitlines()[0]!r}")
     check(cells(pg) == 24, "help lists 12 commands")
     cmd(pg, "team")
-    check(cells(pg) == 34 and "Teja Kalluri, Venture Fellow" in last(pg) and "Gaurav Jain, Venture Fellow" in last(pg), "team lists 17 people")
+    check(cells(pg) == PEOPLE * 2 and "Teja Kalluri, Venture Fellow" in last(pg) and "Gaurav Jain, Venture Fellow" in last(pg), f"team lists {PEOPLE} people")
     for arg, n in [("", ALL), (" early", ALL - LATE), (" late", LATE)]:
         cmd(pg, "portfolio" + arg)
         check(cells(pg) == n * 2, f"portfolio{arg} lists {n}")
