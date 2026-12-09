@@ -19,6 +19,7 @@ PEOPLE = sum(p["group"] != "Advisors" for p in json.loads((pathlib.Path(__file__
 NO_PICTURE = {"randy", "aarav", "brenton", "jihan", "krishna", "sonnet"}  # people with no photo or drawing yet: whois prints their text only
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
+EXIT = 'button.go[data-run="exit"]'  # the filled "exit" in the welcome text (help also lists a plain one)
 fails = []
 
 
@@ -170,9 +171,9 @@ def desktop(browser, name):
     no_sideways_scroll(pg, "desktop")
 
     # out and back in
-    pg.locator("button.go").click()
+    pg.locator(EXIT).click()
     pg.wait_for_url(BASE)
-    check(pg.locator("main.info").is_visible(), "'here' opens the web version")
+    check(pg.locator("main.info").is_visible(), "'exit' in the welcome opens the web version")
     pg.reload()
     pg.wait_for_timeout(300)
     check(pg.url == BASE and pg.locator("main.info").is_visible(), "the web version survives a reload")
@@ -189,7 +190,7 @@ def desktop(browser, name):
     pg.goto(BASE + "?from=x#whois-roger")
     pg.wait_for_url("**/terminal/?from=x#whois-roger")
     check("Roger Luo" in last(pg), "#whois-roger runs on arrival")
-    pg.locator("button.go").click()
+    pg.locator(EXIT).click()
     pg.wait_for_url(BASE + "?from=x")
     check(pg.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(84, 61, 113)", "the web version is plum")
     pg.context.close()
@@ -202,16 +203,16 @@ def desktop(browser, name):
     check(pg.url == BASE and pg.locator("main.info").is_visible(), "Home from an inner page stays on the web version")
     pg.context.close()
 
-    # the filled 'portfolio' in the welcome text goes straight to the web portfolio page, and Home from there does not fall back into the terminal
+    # the filled 'team' and 'portfolio' in the welcome text run those commands in the terminal
     pg = fresh(browser, errors, viewport={"width": 1280, "height": 800})
     pg.goto(BASE)
     pg.wait_for_url("**/terminal/")
-    pg.get_by_role("link", name="Portfolio").click()
-    pg.wait_for_url(BASE + "portfolio/")
-    check(pg.locator(".boxes li").count() > 60, "Portfolio from the terminal shows the companies")
-    pg.locator("a.home").click()
-    pg.wait_for_timeout(500)
-    check(pg.url == BASE and pg.locator("main.info").is_visible(), "Portfolio from the terminal, then Home, stays on the web version")
+    check(pg.locator("button.go").count() == 3, "welcome has three filled blocks: team, portfolio, exit")
+    pg.locator('button.go[data-run="team"]').click()
+    check("Roger Luo" in last(pg), "filled 'team' lists the team")
+    pg.locator('button.go[data-run="portfolio"]').click()
+    check(cells(pg) == ALL * 2, "filled 'portfolio' lists the companies")
+    check(pg.url.endswith("/terminal/"), "neither leaves the terminal")
     pg.context.close()
 
     # the logo fits and exactly one size of it shows
@@ -238,7 +239,7 @@ def phone(browser, name):
     if coarse:
         check(pg.evaluate("document.activeElement !== document.querySelector('input')"), "phone: keyboard is not popped up on load")
         check(pg.evaluate("parseFloat(getComputedStyle(document.querySelector('input')).fontSize)") >= 16, "phone: prompt is 16px (no iOS zoom)")
-    check(pg.locator("button.go").is_visible() and pg.locator("a.go").is_visible(), "phone: 'here' and 'portfolio' are on the first screen")
+    check(all(pg.locator(f'button.go[data-run="{c}"]').is_visible() for c in ("team", "portfolio", "exit")), "phone: team, portfolio and exit are on the first screen")
     pg.locator('[data-run="help"]').first.tap()
     check(cells(pg) == 24, "phone: tapping help runs it")
     pg.locator('#out .b:last-child [data-run="portfolio"]').tap()
@@ -249,9 +250,9 @@ def phone(browser, name):
           "phone: the company's picture fits the screen")
     no_sideways_scroll(pg, "phone")
     pg.wait_for_timeout(150)
-    pg.locator("button.go").tap()
+    pg.locator(EXIT).tap()
     pg.wait_for_url(BASE)
-    check(pg.locator("main.info").is_visible(), "phone: 'here' opens the web version")
+    check(pg.locator("main.info").is_visible(), "phone: 'exit' in the welcome opens the web version")
     check(not errors, f"phone: no script errors: {errors[:3]}")
     pg.context.close()
 
