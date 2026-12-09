@@ -8,7 +8,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Embedding VC">
   <meta property="og:title" content="Embedding VC">
-  <meta property="og:description" content="Early-stage venture capital for AI, based in Palo Alto.">
+  <meta property="og:description" content="Venture capital for AI, based in Palo Alto.">
   <meta property="og:url" content="https://embedding.vc/terminal/">
   <link rel="canonical" href="https://embedding.vc/terminal/">
   <meta property="og:image" content="https://embedding.vc/og.png">
@@ -31,8 +31,7 @@
     a { color: #729fcf; font-weight: bold; text-decoration: none; }
     button { font: inherit; font-weight: bold; color: #ad7fa8; background: none; border: 0; border-radius: 0; cursor: pointer; }
     :is(a, button):is(:hover, :focus-visible) { text-decoration: underline; outline: none; }
-    /* The two ways out to the web, both in the welcome text: "here" (exit) and "portfolio" (straight to the portfolio page,
-       for showing someone the companies in one click). Filled blocks, the only things on the page that look like buttons.
+    /* team, portfolio and exit in the welcome text: filled blocks, the only things on the page that look like buttons.
        Nothing is pinned to the top of the window any more: a strip up there broke the terminal feeling. */
     .go { padding: 0 1ch; background: #b5a8d5; color: #000; }
     .go:is(:hover, :focus-visible) { background: #fff; text-decoration: none; }
@@ -169,8 +168,8 @@
       add(LOGOS.map((art, i) => `<pre class="l${i}" aria-hidden="true">${art}</pre>`).join(''));
       print(`Welcome to the Embedding VC terminal. ${FIRM.welcome}`);
       print();
-      print('Type [[help]] to get started, or click [[exit|here]] to exit to the web version.');
-      add('<div>Or go straight to the <a class="go" href="../portfolio/">portfolio</a>.</div>'); // a real link, so it also opens in a new tab
+      // [[x|x]] = a filled block: the three people use most. Each one runs if typed or clicked.
+      print('Type [[help]] to get started, [[team|team]] or [[portfolio|portfolio]] to look around, or [[exit|exit]] for the web version.');
     }
 
     // ---- commands. A string is printed as is; a function gets the arguments and may return a string to print.
